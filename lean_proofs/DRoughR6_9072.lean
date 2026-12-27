@@ -1,0 +1,9 @@
+import DigProdCoreR6
+namespace DigProd
+open Cert
+set_option maxRecDepth 12000
+set_option maxHeartbeats 80000000
+def cert9072 : Cert := (node 110135588051 (node 1196522009992 (node 12999112691279 (node 141223420337834 (node 1534262755126113 (node 16668355688709655 (node 181086375483645344 (node 1967337150599426226 stop (skip stop)) (skip (node 209510664713676828 stop stop))) (skip (node 19284710242273037 stop (skip stop)))) (skip (node 1775088870233311 stop (skip (skip (skip stop)))))) (skip (node 163390606218141 (node 2053716344673429 stop stop) (skip (skip (skip (node 207281366831050 stop (skip stop)))))))) (skip (node 15039523174309 (node 189037272546357 stop (skip (skip stop))) (skip (skip (skip (node 19079511314720 stop (skip (node 21082599579504 stop (skip (skip stop))))))))))) (skip (node 1384334525381 (node 17400207435886 stop (skip (skip (skip (node 22074333793944 stop stop))))) (skip (skip (skip (node 1756201040035 stop (skip (node 1940578178205 stop (skip (skip (skip (node 2306775099973 stop (skip stop)))))))))))))) (skip (node 127423060954 (node 1601627101011 (node 20131437366888 stop (skip stop)) (skip (skip (skip (node 2031863779292 stop (skip (node 2245181742462 stop stop))))))) (skip (skip (skip (node 161652048742 stop (skip (node 178623307412 stop (skip (skip (skip (node 212330429374 stop (skip (skip (skip (skip (skip stop))))))))))))))))))
+theorem rough9072 : Cover 9072 [1,2,4,8,16,3,6,12,24,48,9,18,36,72,144,27,54,108,216,432,81,162,324,648,1296,7,14,28,56,112,21,42,84,168,336,63,126,252,504,1008,189,378,756,1512,3024,567,1134,2268,4536,9072] → Big [1,2,4,8,16,3,6,12,24,48,9,18,36,72,144,27,54,108,216,432,81,162,324,648,1296,7,14,28,56,112,21,42,84,168,336,63,126,252,504,1008,189,378,756,1512,3024,567,1134,2268,4536,9072] 10137588489 → Goal 9072 11 :=
+ accept _ _ _ cert9072 (by decide) (by decide +kernel) (by decide +kernel)
+end DigProd

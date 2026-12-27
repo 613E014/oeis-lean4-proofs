@@ -1,0 +1,300 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{margin=1.1in}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\leg}[2]{\left(\frac{#1}{#2}\right)}
+
+\title[Numbers Without Superdivisors (OEIS A254748)]{Numbers Without Superdivisors:\\
+Resolution of Twin-Prime Averages and Even Perfect Numbers}
+
+\author{WG6120CHM4}
+\author{WG6180CHM4}
+
+\date{December 27, 2026}
+
+\subjclass[2020]{Primary 11A07; Secondary 11A25, 11R04, 03B35}
+\keywords{Superdivisors, OEIS A254748, twin primes, even perfect numbers, Eisenstein integers, Lean 4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+A positive divisor $k$ of a positive integer $n$ is called a \emph{superdivisor} of $n$ if $n/k + n$ divides each of $(n/k)^{n/k} + n$, $(n/k)^n + n/k$, and $n^{n/k} + n/k$. OEIS sequence A254748 (proposed in 2015) lists the positive integers having no superdivisor, together with two long-standing conjectures: (1) every perfect number belongs to A254748, and (2) every average of a twin-prime pair belongs to A254748.
+
+We completely prove Conjecture~2 in a strictly stronger form: for \emph{every} odd prime $p$, the integer $p + 1$ has no superdivisor, regardless of whether $p + 2$ is prime. For Conjecture~1, we give an unconditional proof via arithmetic in the Eisenstein ring $\Z[\omega]$ that every even perfect number $n = 2^{q-1}(2^q - 1)$ has no superdivisor, whereas every odd positive integer admits $k = 1$ as a superdivisor. Consequently, Conjecture~1 of OEIS A254748 is logically equivalent to the nonexistence of odd perfect numbers. All results have been formally verified from first principles in Lean~4.36.0 using only the standard library and standard axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Let $n$ be a positive integer. Following OEIS A254748~\cite{OEIS-A254748}, we make the following definition.
+
+\begin{definition}\label{def:superdivisor}
+A positive integer $k$ is called a \emph{superdivisor} of $n \ge 1$ if $k \mid n$ and, setting $d = n/k$, the integer $d + n$ divides all three quantities
+\begin{equation}\label{eq:super-def}
+  d^d + n, \qquad d^n + d, \qquad \text{and} \qquad n^d + d.
+\end{equation}
+We say that $n$ is \emph{superdivisor-free} (i.e., $n \in \mathrm{A254748}$) if $n$ admits no superdivisor $k$.
+\end{definition}
+
+The initial terms of OEIS A254748 are $2, 4, 6, 8, 12, 14, 16, 18, 20, 24, 28, 30, 32, \dots$. Two conjectures were posed when the sequence was introduced in 2015:
+\begin{itemize}
+  \item \textbf{Conjecture 1.} Every perfect number has no superdivisor.
+  \item \textbf{Conjecture 2.} Every average of a twin-prime pair (that is, $p + 1$ where $p$ and $p + 2$ are both prime) has no superdivisor.
+\end{itemize}
+
+The purpose of this paper is to resolve Conjecture~2 completely (in a strictly stronger form) and to settle Conjecture~1 for all even perfect numbers while establishing its exact equivalence with the odd perfect number problem.
+
+\begin{theorem}\label{thm:prime-succ}
+For every odd prime $p$, the integer $p + 1$ has no superdivisor.
+\end{theorem}
+
+\begin{corollary}[Resolution of OEIS A254748 Conjecture~2]\label{cor:twin}
+If $p$ and $p + 2$ are both prime, then their average $p + 1$ has no superdivisor.
+\end{corollary}
+
+\begin{theorem}\label{thm:even-perfect}
+Every even perfect number $n = 2^{q-1}(2^q - 1)$, where $q \ge 2$ and $2^q - 1$ is a Mersenne prime, has no superdivisor.
+\end{theorem}
+
+\begin{proposition}\label{prop:odd-has}
+Every odd positive integer $n$ has $k = 1$ as a superdivisor.
+\end{proposition}
+
+\begin{corollary}[Equivalence for OEIS A254748 Conjecture~1]\label{cor:equiv}
+Every perfect number has no superdivisor if and only if there are no odd perfect numbers.
+\end{corollary}
+
+The proofs rely solely on elementary congruence arithmetic and, in the proof of Theorem~\ref{thm:even-perfect}, an elementary derivation of the quadratic character of $-3$ modulo primes $r \equiv 5 \pmod{6}$ via the Frobenius endomorphism in the ring of Eisenstein integers $\Z[\omega]$. Every lemma and theorem in this paper has been machine-checked in Lean~4.36.0 (\texttt{SuperdivisorA254748.lean}), with zero \texttt{sorry} placeholders, zero custom axioms, and zero external library dependencies beyond \texttt{Std}.
+
+\section{Universal Congruence Reduction}
+
+The defining divisibilities~\eqref{eq:super-def} simplify sharply once the common factor $d = n/k$ is canceled.
+
+\begin{lemma}[Reduced Congruence System]\label{lem:reduced}
+Let $n \ge 1$ and suppose $k$ is a superdivisor of $n$. Set $d = n/k \ge 1$ and $m = k + 1$. Then $kd = n$ and
+\begin{align}
+  d^{d-1} &\equiv 1 \pmod{m}, \label{eq:c1} \\
+  d^{n-1} &\equiv -1 \pmod{m}, \label{eq:c2} \\
+  k^d d^{d-1} &\equiv -1 \pmod{m}. \label{eq:c3}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+Since $k \mid n$ and $n \ge 1$, we have $kd = n$ and $d \ge 1$. Moreover,
+\[
+  d + n = d + kd = d(k + 1) = dm.
+\]
+Factoring $d$ out of each of the three expressions in~\eqref{eq:super-def} gives
+\begin{align*}
+  d^d + n &= d(d^{d-1} + k), \\
+  d^n + d &= d(d^{n-1} + 1), \\
+  n^d + d &= (kd)^d + d = d(k^d d^{d-1} + 1).
+\end{align*}
+Because $d \ge 1$ and $dm$ divides each left-hand side, canceling $d$ shows that $m = k + 1$ divides $d^{d-1} + k$, $d^{n-1} + 1$, and $k^d d^{d-1} + 1$. Since $k \equiv -1 \pmod{m}$, the first divisibility becomes $d^{d-1} - 1 \equiv 0 \pmod{m}$, yielding~\eqref{eq:c1}, while the remaining two yield~\eqref{eq:c2} and~\eqref{eq:c3}.
+\end{proof}
+
+\begin{lemma}[Parity Structure for Even $n \ge 4$]\label{lem:even-parity}
+Let $n \ge 4$ be even, and suppose $k$ is a superdivisor of $n$. Set $d = n/k$. Then $d$ is odd with $d \ge 3$, and $k$ is even with $k \ge 2$.
+\end{lemma}
+
+\begin{proof}
+Let $m = k + 1$, and apply Lemma~\ref{lem:reduced}. First, if $d = 1$, then $k = n$ and~\eqref{eq:c2} gives $1 \equiv -1 \pmod{n+1}$, so $(n+1) \mid 2$, contradicting $n \ge 4$.
+
+Next, suppose for contradiction that $d$ is even. Since $k \equiv -1 \pmod{m}$, raising to the even power $d$ gives $k^d \equiv (-1)^d = 1 \pmod{m}$. Multiplying by~\eqref{eq:c1} gives $k^d d^{d-1} \equiv 1 \pmod{m}$, which combined with~\eqref{eq:c3} yields $1 \equiv -1 \pmod{m}$, so $m \mid 2$. Because $m = k + 1 \ge 2$, we must have $m = 2$, i.e., $k = 1$ and $d = n$. Then~\eqref{eq:c1} states $n^{n-1} \equiv 1 \pmod{2}$, which is impossible since $n \ge 4$ is even and $n - 1 \ge 1$.
+
+Therefore $d$ is odd. As $d \ne 1$, we have $d \ge 3$. Finally, $kd = n$ is even and $d$ is odd, so $k$ is even; since $k \ge 1$, this forces $k \ge 2$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:prime-succ} and Conjecture~2}
+
+\begin{proof}[Proof of Theorem~\ref{thm:prime-succ}]
+Let $p$ be an odd prime, so $p \ge 3$ and $n = p + 1 \ge 4$ is even. Suppose for contradiction that $k$ is a superdivisor of $n = p + 1$, and set $d = (p+1)/k$ and $m = k + 1$.
+
+By Lemma~\ref{lem:even-parity}, $d \ge 3$ is odd and $k \ge 2$ is even. Hence $3k \le dk = p + 1$, which implies
+\[
+  m = k + 1 \le \frac{p + 1}{3} + 1 < p
+\]
+for every $p \ge 3$ (when $p = 3$, $3k \le 4$ contradicts $k \ge 2$; when $p \ge 5$, $(p+4)/3 < p$). Since $m = k + 1 \ge 3$ is odd, $m$ admits an odd prime divisor $q \le m < p$, so $3 \le q < p$.
+
+By~\eqref{eq:c2} of Lemma~\ref{lem:reduced} (with $n - 1 = p$) and $q \mid m$, we obtain
+\begin{equation}\label{eq:dp-neg1}
+  d^p \equiv -1 \pmod{q}.
+\end{equation}
+In particular, $q \nmid d$ (otherwise $q \mid 1$). Squaring~\eqref{eq:dp-neg1} yields
+\begin{equation}\label{eq:d2p-1}
+  d^{2p} \equiv 1 \pmod{q},
+\end{equation}
+while Fermat's Little Theorem gives
+\begin{equation}\label{eq:dq1-1}
+  d^{q-1} \equiv 1 \pmod{q}.
+\end{equation}
+Because $p$ is prime and $1 \le q - 1 < p$, we have $\gcd(p, q - 1) = 1$. By B\'ezout's identity, there exist integers $A, B$ with $pA + (q-1)B = 1$. Replacing $A$ by its least positive residue $u \in \{1, \dots, q-1\}$ modulo $q - 1$ (note $u \ne 0$, else $(q-1) \mid 1$, contradicting $q \ge 3$), we find positive integers $u, v \ge 1$ such that
+\[
+  up = v(q - 1) + 1.
+\]
+Multiplying by $2$ gives $2up = 2v(q - 1) + 2$. Using~\eqref{eq:d2p-1} and~\eqref{eq:dq1-1}, we deduce
+\[
+  1 \equiv (d^{2p})^u = d^{2up} = (d^{q-1})^{2v} \cdot d^2 \equiv d^2 \pmod{q}.
+\]
+Thus $q \mid (d - 1)(d + 1)$, and since $q$ is prime, either $q \mid (d - 1)$ or $q \mid (d + 1)$.
+
+\emph{Case 1: $q \mid (d - 1)$.} Then $d \equiv 1 \pmod{q}$, so $d^p \equiv 1 \pmod{q}$. Together with~\eqref{eq:dp-neg1}, this gives $1 \equiv -1 \pmod{q}$, so $q \mid 2$, contradicting $q \ge 3$.
+
+\emph{Case 2: $q \mid (d + 1)$.} Observe the algebraic identity
+\[
+  p + (d + 1) = (p + 1) + d = kd + d = (k + 1)d = md.
+\]
+Since $q \mid m$, we have $q \mid (p + d + 1)$. Combined with $q \mid (d + 1)$, this implies $q \mid p$. Because $p$ is prime and $1 < q < p$, this is a contradiction.
+
+In both cases we reach a contradiction; hence $p + 1$ has no superdivisor.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:twin}]
+If $p$ and $p + 2$ are both prime, then $p \ne 2$ (as $2 + 2 = 4$ is composite), so $p$ is an odd prime. By Theorem~\ref{thm:prime-succ}, the average $(p + (p + 2))/2 = p + 1$ has no superdivisor.
+\end{proof}
+
+\section{Even Perfect Numbers and Odd-Perfect Equivalence}
+
+To prove Theorem~\ref{thm:even-perfect} completely self-containedly without invoking full quadratic reciprocity, we derive the Euler criterion for $-3$ modulo primes $r \equiv 5 \pmod{6}$ directly in the ring of Eisenstein integers $\Z[\omega]$, where $\omega^2 + \omega + 1 = 0$ (so $\omega^3 = 1$). Every element of $\Z[\omega]$ has the form $a + b\omega$ with $a, b \in \Z$, and we write $x \equiv y \pmod{r}$ in $\Z[\omega]$ when $r$ divides both components of $x - y$.
+
+\begin{lemma}[Eisenstein Frobenius Evaluation of $\leg{-3}{r}$]\label{lem:neg3}
+For every prime $r \equiv 5 \pmod{6}$,
+\[
+  (-3)^{(r-1)/2} \equiv -1 \pmod{r}.
+\]
+\end{lemma}
+
+\begin{proof}
+Let $g = 1 + 2\omega \in \Z[\omega]$. A direct computation using $\omega^2 = -1 - \omega$ gives
+\[
+  g^2 = 1 + 4\omega + 4(-1 - \omega) = -3.
+\]
+Since $r$ is odd, writing $r = 2 \cdot \frac{r-1}{2} + 1$ yields
+\[
+  g^r = (g^2)^{(r-1)/2} g = (-3)^{(r-1)/2}(1 + 2\omega).
+\]
+On the other hand, since $r$ is prime, $r \mid \binom{r}{j}$ for all $1 \le j \le r - 1$, so the binomial theorem in $\Z[\omega]$ yields the Freshman's Dream congruence
+\[
+  g^r = (1 + 2\omega)^r \equiv 1 + 2^r \omega^r \pmod{r}.
+\]
+Because $r \equiv 2 \pmod{3}$ and $\omega^3 = 1$, we have $\omega^r = \omega^2 = -1 - \omega$. By Fermat's Little Theorem, $2^r \equiv 2 \pmod{r}$. Substituting these gives
+\[
+  g^r \equiv 1 + 2(-1 - \omega) = -1 - 2\omega \pmod{r}.
+\]
+Comparing the constant (non-$\omega$) coordinates of the two expressions for $g^r$ modulo $r$ gives $(-3)^{(r-1)/2} \equiv -1 \pmod{r}$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:even-perfect}]
+Let $q \ge 2$ be such that $M = 2^q - 1$ is prime, and let $n = 2^{q-1} M$. Then $n \ge 6$ is even. Suppose for contradiction that $k$ is a superdivisor of $n$, and set $d = n/k$ and $m = k + 1$.
+
+By Lemma~\ref{lem:even-parity}, $d \ge 3$ is odd and $k \ge 2$ is even. Because $d \mid 2^{q-1} M$ and $d$ is odd, we have $\gcd(d, 2^{q-1}) = 1$, whence $d \mid M$. Since $M$ is prime and $d \ge 3$, we are forced to have
+\[
+  d = M = 2^q - 1 \qquad \text{and} \qquad k = 2^{q-1}.
+\]
+By~\eqref{eq:c1} of Lemma~\ref{lem:reduced},
+\begin{equation}\label{eq:perf-c1}
+  d^{d-1} \equiv 1 \pmod{k + 1}.
+\end{equation}
+
+If $q = 2$, then $d = 3$ and $k = 2$, so~\eqref{eq:perf-c1} states $3^2 \equiv 1 \pmod{3}$, which is impossible.
+
+Assume now that $q \ge 3$. Since $2^q - 1$ is prime and $q \ge 3$, the exponent $q$ must be odd (if $q = 2a$, then $3 \mid (4^a - 1) = M$, forcing $M = 3$ and $q = 2$). Write $q - 1 = 2t$ with $t \ge 1$. Then $k = 2^{2t} = 4^t \equiv 1 \pmod{3}$, so
+\[
+  m = k + 1 = 4^t + 1 \equiv 2 \pmod{3}.
+\]
+Every positive integer congruent to $2 \pmod{3}$ must possess a prime divisor $r \equiv 2 \pmod{3}$ (otherwise all its prime factors would be $\equiv 0$ or $1 \pmod{3}$, making the product $\equiv 0$ or $1 \pmod{3}$). Furthermore, $m = 2^{2t} + 1$ is odd, so $r$ is odd and hence $r \equiv 5 \pmod{6}$ (in particular $r \ge 5$).
+
+\emph{Step 1: $r \equiv 1 \pmod{4}$.}
+Since $r \mid (k + 1) = (2^t)^2 + 1$, we have $(2^t)^2 \equiv -1 \pmod{r}$, and $r \nmid 2^t$. Let $h = (r - 1)/2$. By Fermat's Little Theorem,
+\[
+  1 \equiv (2^t)^{r-1} = \bigl((2^t)^2\bigr)^h \equiv (-1)^h \pmod{r}.
+\]
+Because $r \ge 5$, this forces $h$ to be even, say $h = 2u$.
+
+\emph{Step 2: $d \equiv -3 \pmod{r}$ and two-way evaluation.}
+Observe that
+\[
+  d + 3 = (2^q - 1) + 3 = 2(2^{q-1} + 1) = 2(k + 1) = 2m.
+\]
+Since $r \mid m$, we have $d \equiv -3 \pmod{r}$. Applying Lemma~\ref{lem:neg3} gives
+\begin{equation}\label{eq:dh-neg1}
+  d^h \equiv (-3)^h \equiv -1 \pmod{r}.
+\end{equation}
+On the other hand, writing $v = 2^{q-1} - 1$, we have $d - 1 = 2^q - 2 = 2v$, where $v$ is odd (as $q - 1 \ge 2$). Now evaluate $d^{2uv}$ modulo $r$ in two ways:
+\begin{itemize}
+  \item Using $2uv = (d - 1)u$ and~\eqref{eq:perf-c1} modulo $r \mid (k + 1)$:
+    \[
+      d^{2uv} = \bigl(d^{d-1}\bigr)^u \equiv 1^u = 1 \pmod{r}.
+    \]
+  \item Using $2uv = hv$, \eqref{eq:dh-neg1}, and the oddness of $v$:
+    \[
+      d^{2uv} = (d^h)^v \equiv (-1)^v = -1 \pmod{r}.
+    \]
+\end{itemize}
+Therefore $1 \equiv -1 \pmod{r}$, whence $r \mid 2$, contradicting $r \ge 5$. Hence no even perfect number admits a superdivisor.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:odd-has}]
+Let $n \ge 1$ be odd and take $k = 1$, so $d = n/k = n$ and $d + n = 2n$. All three quantities in~\eqref{eq:super-def} are equal to $n^n + n = n(n^{n-1} + 1)$. Since $n$ is odd, $n^{n-1}$ is odd, so $2 \mid (n^{n-1} + 1)$ and therefore $2n \mid n(n^{n-1} + 1)$. Thus $k = 1$ is a superdivisor of $n$.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:equiv}]
+By the Euclid--Euler theorem, every even perfect number has the form $2^{q-1}(2^q - 1)$ with $2^q - 1$ prime. By Theorem~\ref{thm:even-perfect}, no even perfect number has a superdivisor; by Proposition~\ref{prop:odd-has}, every odd perfect number (if any exists) has $k = 1$ as a superdivisor.
+\end{proof}
+
+\section{Formal Verification in Lean 4}
+
+All proofs in Sections~2--4 have been formalized in Lean~4.36.0 (\texttt{Std} only, zero Mathlib dependencies) in the standalone file \texttt{SuperdivisorA254748.lean} (1,367 lines). Compilation exits with status~0 and zero warnings, contains no \texttt{sorry}, no custom \texttt{axiom}, and no \texttt{native\_decide}, and \texttt{\#print axioms} confirms that all main theorems depend solely on Lean's standard logical foundation \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Correspondence between paper results and verified Lean~4.36.0 theorems in \texttt{SuperdivisorA254748.lean}.}
+\label{tab:lean-a254748}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean Identifier (\texttt{Superdivisor.*}) & Axioms \\
+\midrule
+Lemma~\ref{lem:reduced} & \texttt{superdivisor\_reduced} & standard \\
+Lemma~\ref{lem:even-parity} & \texttt{superdivisor\_even\_implies\_d\_odd\_ge3} & standard \\
+Theorem~\ref{thm:prime-succ} & \texttt{prime\_succ\_no\_superdivisor} & standard \\
+Corollary~\ref{cor:twin} & \texttt{twin\_prime\_avg\_no\_superdivisor} & standard \\
+Lemma~\ref{lem:neg3} & \texttt{neg\_three\_euler\_criterion} & standard \\
+Theorem~\ref{thm:even-perfect} & \texttt{even\_perfect\_no\_superdivisor} & standard \\
+Proposition~\ref{prop:odd-has} & \texttt{odd\_has\_superdivisor} & standard \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{OEIS-A254748}
+OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences}, Entry A254748 (Numbers without superdivisors), \url{https://oeis.org/A254748}, 2015.
+
+\bibitem{IR}
+K.~Ireland and M.~Rosen, \emph{A Classical Introduction to Modern Number Theory}, 2nd ed., Graduate Texts in Mathematics, vol.~84, Springer-Verlag, New York, 1990.
+\end{thebibliography}
+
+\end{document}

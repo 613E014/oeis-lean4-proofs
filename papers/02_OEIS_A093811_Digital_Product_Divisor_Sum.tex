@@ -1,0 +1,277 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{margin=1.05in}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+
+\title[On the Sum of Digital Products of Divisors (OEIS A093811)]{On the Sum of Digital Products of Divisors:\\
+Complete Resolution of Two Open Conjectures on OEIS A093811}
+
+\author{WG6180BEVHR3}
+\author{WG6120CHM4}
+\author{WG6110CHS4}
+
+\date{December 27, 2026}
+
+\subjclass[2020]{Primary 11A63; Secondary 11A25, 03B35}
+\keywords{Digital product, divisor sum, OEIS A093811, OEIS A007954, certified pure-integer inequalities, Lean 4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+For a positive integer $d$, let $P(d)$ (OEIS A007954) denote the product of the base-$10$ digits of $d$ (so $P(d) = 0$ whenever $d$ contains the digit~$0$), and define the divisor sum
+\[
+  a(n) := \sum_{d \mid n} P(d) \qquad (\text{OEIS A093811}).
+\]
+Two open questions on OEIS A093811 (updated in July~2026 after numerical verification up to $10^8$) ask whether $a(n) < n$ for all $n > 798$ and whether the only positive fixed points of $a$ are $1, 14, 27, 156, 196$.
+
+We resolve both conjectures completely and unconditionally using a purely elementary integer argument built around the rational exponent inequality $9^{22} < 10^{21}$, which implies $P(x)^{22} \le 9 x^{21}$ for every $x \in \N$. Factoring integers without factors of $10$ into $\{2, 3, 5, 7\}$-smooth parts and $11$-rough cofactors, tightening bounds on $900$ two-digit prefix / last-digit residue classes, and pruning unbounded prime towers via exact $22$-nd power inequalities reduces the entire infinite problem to a finite certified branch-and-bound tree. Multiples of $10$ are then eliminated by strong induction via $a(10k) \le a(5k) + a(2k)$. Every step of the proof has been formally verified from first principles in Lean~4.36.0 (\texttt{Std} only, zero Mathlib, zero floating-point arithmetic, zero \texttt{native\_decide}). We also establish analytically the subsequence limit $\lim_{k\to\infty} a(10^k - 2)/9^k = 4/3$ and uniform bound $a(n) = O(n^{\log_{10} 9})$.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}
+
+Let $P : \N \to \N$ be the base-$10$ digital product function (OEIS A007954), defined recursively by $P(x) = x$ for $x < 10$ and $P(x) = P(\lfloor x/10 \rfloor) \cdot (x \bmod 10)$ for $x \ge 10$. Its inverse M\"obius transform is the sequence
+\[
+  a(n) := \sum_{d \mid n} P(d) \qquad (n \ge 1),
+\]
+cataloged as OEIS A093811~\cite{OEIS-A093811}. Its initial values are $1, 3, 4, 7, 6, 12, 8, 15, 13, 8, 2, 18, \dots$, and the largest known index with $a(n) \ge n$ through $n \le 10^8$ was $a(798) = 933$.
+
+Two main open conjectures are recorded on OEIS A093811 (most recently updated in July~2026 by M.~F.~Hasler):
+\begin{enumerate}
+  \item \textbf{Deficit Conjecture:} $a(n) < n$ for every integer $n > 798$.
+  \item \textbf{Fixed-Point Conjecture:} The only positive integers $n$ satisfying $a(n) = n$ are $n \in \{1, 14, 27, 156, 196\}$.
+\end{enumerate}
+
+Our main theorem settles both conjectures unconditionally.
+
+\begin{theorem}[OEIS A093811 Conjectures~1 and~2]\label{thm:main}
+Let $a(n) = \sum_{d \mid n} P(d)$.
+\begin{enumerate}
+  \item For every integer $n > 798$, we have $a(n) < n$ (while $a(798) = 933$).
+  \item For every integer $n \ge 1$,
+  \[
+    a(n) = n \iff n \in \{1, 14, 27, 156, 196\}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+The key obstacle to naive asymptotic proofs of Theorem~\ref{thm:main} is making the threshold effective and small enough for complete formal verification. Because $\alpha_{\mathrm{true}} = \log_{10} 9 \approx 0.9542425$ is close to $1$, a crude bound $P(d) \le 9^{1-\alpha_{\mathrm{true}}} d^{\alpha_{\mathrm{true}}}$ summed over all divisors yields a multiplicative worst-case factor $\approx 3.09$ on $\{2, 3, 5, 7\}$-smooth numbers, whose $(1 - \alpha_{\mathrm{true}})^{-1}$-th power exceeds $10^{10}$. Our proof overcomes this with three elementary ideas:
+\begin{itemize}
+  \item replacing $\log_{10} 9$ by the exact rational exponent $\alpha = 21/22$ via the pure-integer inequality $9^{22} < 10^{21}$, eliminating all real analysis and logarithms;
+  \item stripping factors of $10$ via $a(10k) \le a(5k) + a(2k)$ (since $P(10m) = 0$), which prevents the primes $2$ and $5$ from reinforcing each other;
+  \item bounding $\sum_{t \mid s} P(tx)$ simultaneously across all $900$ pairs of leading two-digit prefix intervals $10 \le h \le 99$ and last digits $r = x \bmod 10$, slashing the smooth-part constant dramatically and collapsing the remaining $11$-rough primes into a finite certified tree.
+\end{itemize}
+
+In Section~\ref{sec:asymp}, we also prove a complementary analytic result addressing Hasler's July~2026 asymptotic question: $a(n) = O(n^{\log_{10} 9})$ uniformly and $\lim_{k\to\infty} a(10^k - 2)/9^k = 4/3$.
+
+\section{Pure-Integer Digit-Product Inequalities}
+
+The foundation of the entire proof is a one-line numerical inequality:
+\[
+  9^{22} = 984{,}770{,}902{,}183{,}611{,}232{,}881 < 1{,}000{,}000{,}000{,}000{,}000{,}000{,}000 = 10^{21}.
+\]
+
+\begin{lemma}[Base $22$-nd Power Bound]\label{lem:digit22}
+For every $x \in \N$,
+\begin{equation}\label{eq:digit22}
+  P(x)^{22} \le 9 x^{21}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We proceed by strong induction on $x$. If $x < 10$, then $P(x) = x$, so $P(x)^{22} = x \cdot x^{21} \le 9 x^{21}$. If $x \ge 10$, then $P(x) = P(\lfloor x/10 \rfloor) \cdot (x \bmod 10)$ with $\lfloor x/10 \rfloor < x$ and $x \bmod 10 \le 9$. By the induction hypothesis and $9^{22} \le 10^{21}$,
+\[
+  P(x)^{22} = P(\lfloor x/10 \rfloor)^{22} (x \bmod 10)^{22} \le 9 \lfloor x/10 \rfloor^{21} \cdot 9^{22} \le 9 \bigl(10 \lfloor x/10 \rfloor\bigr)^{21} \le 9 x^{21}. \qedhere
+\]
+\end{proof}
+
+Fix the scaling constant $D := 10^6$. For any finite list $d$ of positive integers and any $x \ge 1$, put
+\[
+  F_d(x) := \sum_{t \in d} P(tx).
+\]
+We say that $d$ \emph{covers} $s \ge 1$ if every positive divisor of $s$ occurs in $d$; then $a(s) \le F_d(1)$. We write $\mathrm{B}(d, b, x)$ for the integer inequality
+\[
+  \bigl(D F_d(x)\bigr)^{22} \le b^{22} x^{21},
+\]
+$\mathrm{Bound}(d, b)$ if $\mathrm{B}(d, b, x)$ holds for all $x \ge 1$, and $\mathrm{Big}(d, b)$ if $\mathrm{B}(d, b, x)$ holds for all $x \ge 11$.
+
+\begin{lemma}[Subadditivity and Prime Extension]\label{lem:step}
+\begin{enumerate}
+  \item If $u^{22} \le b^{22} X$ and $v^{22} \le c^{22} X$ in $\N$, then $(u + v)^{22} \le (b + c)^{22} X$.
+  \item Let $p$ be prime, let $d$ cover $s$, and let $u$ cover all divisors of $s$ not divisible by $p$. Then $\mathrm{ext}(p, u, d) := u \mathbin{+\!\!+} (p \cdot d)$ covers $sp$ and satisfies $F_{\mathrm{ext}(p, u, d)}(x) = F_u(x) + F_d(px)$.
+  \item Consequently, if $\mathrm{B}(d, b, px)$ and $\mathrm{B}(u, c, x)$ hold and $z \ge c$ satisfies $b^{22} p^{21} \le (z - c)^{22}$, then $\mathrm{B}(\mathrm{ext}(p, u, d), z, x)$ holds.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), if $b = 0$ or $c = 0$ the claim is immediate; otherwise assume without loss of generality that $vb \le uc$, so $(u+v)b \le (b+c)u$. Raising to the $22$-nd power and using $u^{22} \le b^{22} X$ gives $(u+v)^{22} b^{22} \le (b+c)^{22} b^{22} X$, and canceling $b^{22} > 0$ yields~(1).
+
+For~(2), every divisor $t \mid sp$ is either divisible by $p$ (so $t = p t'$ with $t' \mid s$, placing $t \in p \cdot d$) or coprime to $p$ (so $t \mid s$ and $p \nmid t$, placing $t \in u$). Part~(3) follows by applying~(1) to $D F_u(x)$ and $D F_d(px)$:
+\[
+  \bigl(D F_d(px)\bigr)^{22} \le b^{22} p^{21} x^{21} \le (z - c)^{22} x^{21},
+\]
+so $(D F_{\mathrm{ext}(p,u,d)}(x))^{22} \le (c + (z - c))^{22} x^{21} = z^{22} x^{21}$.
+\end{proof}
+
+\section{Decimal Prefix--Suffix Tightening and Prime-Tower Pruning}
+
+\subsection{Tightening on 900 prefix--suffix classes}
+
+Define $M(l, r)$ recursively for $l \le r$ by $M(l, r) = P(r)$ if $\lfloor l/10 \rfloor = \lfloor r/10 \rfloor$, and otherwise
+\[
+  M(l, r) = \max\Bigl(P(r),\; 9 \max\bigl(\mathbf{1}_{l < 10},\; M(\lfloor l/10 \rfloor, \lfloor r/10 \rfloor - 1)\bigr)\Bigr).
+\]
+An immediate induction on $r$ verifies that $P(y) \le M(l, r)$ for all $l \le y \le r$.
+
+Now take any $x \ge 100$. There exist unique integers $k \ge 0$ and $h \in \{10, \dots, 99\}$ such that
+\[
+  10h \cdot 10^k \le x < 10(h + 1) \cdot 10^k.
+\]
+Put $r = x \bmod 10 \in \{0, \dots, 9\}$. For every $t \ge 1$, peeling the last digit of $tx$ gives $P(tx) = P(\lfloor tx/10 \rfloor) \cdot (tr \bmod 10)$, and peeling $k$ further digits multiplies by at most $9^k$, leaving an integer $y = \lfloor tx / 10^{k+1} \rfloor \in [th,\, t(h+1) - 1]$. Summing over $t \in d$ gives
+\[
+  F_d(x) \le 9^k Q_d(h, r), \qquad \text{where } Q_d(h, r) := \sum_{t \in d} M\bigl(th,\, t(h+1) - 1\bigr) \cdot (tr \bmod 10).
+\]
+Therefore, if the finite check
+\[
+  \bigl(D Q_d(h, r)\bigr)^{22} \le b^{22} (10h)^{21}
+\]
+succeeds for all $900$ pairs $(h, r) \in [10, 99] \times [0, 9]$, then for every $x \ge 100$:
+\[
+  \bigl(D F_d(x)\bigr)^{22} \le \bigl(D Q_d(h, r)\bigr)^{22} (9^{22})^k \le b^{22} (10h)^{21} (10^{21})^k = b^{22} (10h \cdot 10^k)^{21} \le b^{22} x^{21}.
+\]
+Checking $1 \le x < 100$ (or $11 \le x < 100$) directly establishes $\mathrm{Bound}(d, b)$ (resp.\ $\mathrm{Big}(d, b)$).
+
+\subsection{Eliminating unbounded $11$-rough cofactors}
+
+Call $m \ge 1$ \emph{$k$-rough} if every prime divisor of $m$ is at least $k$. Notice that for every prime $p \ge 11$,
+\[
+  1000^{22} < 11 \cdot 900^{22} \qquad \Longrightarrow \qquad \frac{1 + p^{-21/22}}{p^{1/22}} \le \frac{1 + 11^{-21/22}}{11^{1/22}} < 1.
+\]
+More concretely, suppose $d$ covers $s \ge 1$ and satisfies $\mathrm{Big}(d, b)$. Set $c = \max(b, D F_d(1))$.
+\begin{lemma}[Automatic Cutoff for Large Primes]\label{lem:cutoff}
+Let $k \ge 11$ and put $w = D s - \lfloor c/k \rfloor - 2$. If $D s \ge \lfloor c/k \rfloor + 2$ and $b^{22} \le k w^{22}$, then for every prime $p \ge k$ and every $p$-rough integer $y \ge 1$, we have $a(spy) < spy$.
+\end{lemma}
+
+\begin{proof}
+For any prime $p \ge k$, we have $\lfloor c/p \rfloor \le \lfloor c/k \rfloor$, so $z := Dsp - 1$ satisfies $z - c = Dsp - 1 - c \ge p(Ds - \lfloor c/k \rfloor - 2) = pw$ and hence
+\[
+  b^{22} p^{21} \le k w^{22} p^{21} \le p^{22} w^{22} \le (z - c)^{22}.
+\]
+By Lemma~\ref{lem:step}(3) (using $u = d$ and $c = \max(b, D F_d(1))$ so $\mathrm{B}(d, c, x)$ holds at both $x = 1$ and all $x \ge 11$), the extended cover $d' = \mathrm{ext}(p, d, d)$ of $sp$ satisfies $\mathrm{B}(d', Dsp - 1, x)$ at $x = 1$ and all $x \ge 11$. In particular $D F_{d'}(1) \le Dsp - 1 < Dsp$, so $a(sp) < sp$. Once $b' \le (D - 1) s'$, strong induction peeling the least prime $q \ge 11$ of $y$ preserves $b' \le (D - 1) s'$ at every step because $999{,}999^{22} \cdot 11^{21}$ plus $999{,}999$ stays below $(999{,}999 \cdot 11)^{22}$ (verified via $1000^{22} \le 11 \cdot 900^{22}$).
+\end{proof}
+
+Before the cutoff condition of Lemma~\ref{lem:cutoff} triggers at $k$, we branch explicitly on integers $k \ge 11$ coprime to $210$ (skipping multiples of $2, 3, 5, 7$, which cannot be prime $\ge 11$), incrementing $k$ until the cutoff succeeds. This produces finite certificate trees (\texttt{DRoughR6\_*}, 123 modules) covering every surviving smooth core $s$.
+
+\subsection{Eliminating unbounded $\{2, 3, 5, 7\}$-smooth powers and multiples of $10$}
+
+For integers $n$ not divisible by $10$, we factor uniquely $n = p^i 3^j 7^k m$ where $p \in \{2, 5\}$ and $m$ is $11$-rough. Define the threshold invariants (in units of $D = 10^6$ per $s$):
+\begin{itemize}
+  \item $b \le 999{,}999\, s$ closes all $11$-rough tails automatically;
+  \item $b \le 940{,}000\, s$ closes every tower $s \cdot 7^k m$ ($k \ge 0$, $m$ $11$-rough): multiplying by $7$ raises the per-$s$ constant from $940{,}000$ to at most $999{,}999$, and every further power of $7$ stays $\le 999{,}999$;
+  \item $b \le 700{,}000\, s$ closes every tower $s \cdot 3^j 7^k m$: the first factor of $3$ stays $\le 900{,}000$, the second stays $\le 940{,}000$, and all subsequent powers of $3$ remain $\le 940{,}000$.
+\end{itemize}
+General self-perpetuating prime-power induction (\texttt{stay} and \texttt{stable} in \texttt{DSmoothR6.lean}) shows that once a stage $(s, d, b)$ falls below threshold $T \in \{700{,}000,\, 940{,}000,\, 999{,}999\}$ with $(Ts)^{22} p^{21} \le (Tsp - c)^{22}$, all arbitrarily high powers $p^e$ stay closed. The assembly module \texttt{DAssemblyR6.lean} steps through the finitely many small exponents before stabilization, applying the 196 tightened decimal bounds (\texttt{DPrefixR6\_0..23}) and 123 rough-cofactor trees (\texttt{DRoughR6\_*}), proving:
+\begin{equation}\label{eq:noten}
+  \forall n > 798,\quad 10 \nmid n \implies a(n) < n.
+\end{equation}
+
+Finally, we remove the restriction $10 \nmid n$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+First, a direct finite check (\texttt{DFiniteR6.lean}) over $1 \le x \le 798$ establishes:
+\begin{enumerate}
+  \item $a(x) \le 2x$ for all $1 \le x \le 798$;
+  \item $5 a(x) < 6x$ for all $400 \le x \le 798$;
+  \item for $1 \le x \le 798$, $a(x) = x \iff x \in \{1, 14, 27, 156, 196\}$, and $a(798) = 933$.
+\end{enumerate}
+
+For any $k \ge 1$, every divisor $t \mid 10k$ either is divisible by $10$ (contributing $P(t) = 0$) or satisfies $2 \nmid t$ (hence $t \mid 5k$) or $5 \nmid t$ (hence $t \mid 2k$). Therefore
+\begin{equation}\label{eq:ten-split}
+  a(10k) \le a(5k) + a(2k).
+\end{equation}
+We prove $a(n) < n$ for all $n > 798$ by strong induction on $n$. If $10 \nmid n$, then~\eqref{eq:noten} applies immediately. If $n = 10k > 798$, then $k \ge 80$, so $5k \ge 400$ and $2k < 5k < 10k$. By the induction hypothesis (for $x > 798$) and the finite check (for $x \le 798$), every positive $x < 10k$ satisfies $a(x) \le 2x$ and, if $x \ge 400$, $5a(x) < 6x$. Applying these to $5k \ge 400$ and $2k \ge 1$ in~\eqref{eq:ten-split} yields
+\[
+  5 a(10k) \le 5 a(5k) + 5 a(2k) < 6(5k) + 5(4k) = 50k = 5(10k),
+\]
+whence $a(10k) < 10k$. This proves Part~(1). Part~(2) then follows immediately from Part~(1) and the finite check on $1 \le n \le 798$.
+\end{proof}
+
+\section{Analytic Remark on the Normalized Limsup (Conjecture~3)}\label{sec:asymp}
+
+In July~2026, Hasler also conjectured on OEIS A093811 that
+\[
+  \limsup_{n \to \infty} \frac{a(n)}{n^{\gamma}} = \lim_{k \to \infty} \frac{a(10^k - 2)}{9^k} = \frac{4}{3}, \qquad \gamma := \log_{10} 9.
+\]
+The following analytic argument (outside the Lean formalization) establishes the exact subsequence limit and the finiteness of the global limsup.
+
+\begin{proposition}\label{prop:asymp}
+Let $\gamma = \log_{10} 9$. Then $a(n) = O(n^{\gamma})$ uniformly as $n \to \infty$, and
+\[
+  \lim_{k \to \infty} \frac{a(10^k - 2)}{9^k} = \frac{4}{3}.
+\]
+In particular, $\frac{4}{3} \le \limsup_{n \to \infty} a(n)/n^{\gamma} < \infty$.
+\end{proposition}
+
+\begin{proof}
+For dyadic $Q = 2^m \ge 1$, consider divisors $d = n/q$ with $Q \le q < 2Q$, $q \mid n$. Put $X = n/Q$; if the block is nonempty then $X \ge 1$ and $d \in (X/2, X]$, with any two distinct divisors separated by more than $X/(4Q)$. Choose $L \ge 1$ with $10^{L-1} \le X < 10^L$, and set $j = \min(L, \lceil \log_{10}(40Q) \rceil)$. Padding $d$ to length $L$ with at most one leading neutral digit of weight $1$, the leading $j$ digits uniquely distinguish all divisors in the block because the prefix width $10^{L-j} \le X/(4Q)$ whenever $j < L$.
+
+Set $H = \sum_{r=0}^9 (r/9)^5 = 120825/59049$. The fifth powers of normalized prefix weights across all possible $j$-digit prefixes sum to at most $(H + 9^{-5}) H^{j-1}$, while the remaining $L - j$ digits contribute at most $9^{L-j}$. By H\"older's inequality with exponents $(5/4, 5)$,
+\[
+  \sum_{\substack{Q \le q < 2Q \\ q \mid n}} P(n/q) \ll Q^{4/5} \cdot 9^L H^{j/5} \ll n^{\gamma} Q^{-\delta},
+\]
+where $\delta = \gamma - \frac{4}{5} - \frac{2}{5} \log_{10} H \approx 0.030 > 0$. Summing over dyadic $Q = 2^m$ proves $a(n) = O(n^{\gamma})$ with a uniform tail $\sum_{q \ge Q_0,\, q \mid n} P(n/q) \ll n^{\gamma} Q_0^{-\delta}$.
+
+For $n = 10^k - 2$ ($k \ge 2$), $n$ is divisible by $1$ and $2$ (contributing $P(99\dots98) = 8 \cdot 9^{k-1}$ and $P(499\dots99) = 4 \cdot 9^{k-1}$, summing to $\frac{4}{3} \cdot 9^k$), and is never divisible by $4$ or $5$. For any fixed $q > 2$ not divisible by $4$ or $5$, $1/q$ has a non-terminating periodic decimal expansion containing a digit $< 9$ in every period; whenever $q \mid (10^k - 2)$, we have $n/q = \lfloor 10^k/q \rfloor$ (as $0 < 2/q < 1$), so $P(n/q)/9^k \to 0$ exponentially in $k$. Taking a fixed cutoff $Q_0$ and letting $k \to \infty$, then $Q_0 \to \infty$, yields $\lim_{k\to\infty} a(10^k - 2)/9^k = 4/3$.
+\end{proof}
+
+\section{Formal Verification in Lean 4}
+
+Theorem~\ref{thm:main} is verified end-to-end in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) across the modular dependency graph rooted at \texttt{DigProdDivA093811.lean} (155 Lean modules total: \texttt{DigProdCoreR6}, \texttt{DChunksR6}, \texttt{DTightR6}, \texttt{DSmoothR6}, \texttt{DFiniteR6}, \texttt{DReductionR6}, 24 \texttt{DPrefixR6\_*}, 123 \texttt{DRoughR6\_*}, \texttt{DAssemblyR6}, and \texttt{DigProdDivA093811}). Every module compiles from scratch with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Main kernel-verified Lean~4.36.0 theorems in \texttt{DigProdDivA093811.lean}.}
+\label{tab:lean-a093811}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Lean Identifier & Axioms \\
+\midrule
+Theorem~\ref{thm:main}(1) & \texttt{DigProd.lt\_self\_of\_gt\_798} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Theorem~\ref{thm:main}(2) & \texttt{DigProd.eq\_self\_iff} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Sharpness at $798$ & \texttt{DigProd.lastExcess} ($a(798) = 933$) & \texttt{[propext, Quot.sound]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{OEIS-A093811}
+OEIS Foundation Inc., \emph{Entry A093811 (Sum of the digital products of the divisors of $n$)}, \url{https://oeis.org/A093811}, updated July 2026.
+\bibitem{OEIS-A007954}
+OEIS Foundation Inc., \emph{Entry A007954 (Product of decimal digits of $n$)}, \url{https://oeis.org/A007954}.
+\end{thebibliography}
+
+\end{document}

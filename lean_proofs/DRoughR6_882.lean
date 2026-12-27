@@ -1,0 +1,9 @@
+import DigProdCoreR6
+namespace DigProd
+open Cert
+set_option maxRecDepth 12000
+set_option maxHeartbeats 80000000
+def cert882 : Cert := (node 10813278583 (node 117476340334 (node 1276272541423 (node 13865528968292 (node 150636237426361 (node 1636524367578170 (node 17779334185682787 (node 193156136473531364 (node 2098464018265972501 stop stop) (skip (node 223474960156514312 stop stop))) (skip (node 20570073885792780 stop (skip stop)))) (skip (node 1893402014125563 stop (skip (skip (skip stop)))))) (skip (node 174280909587339 (node 2190600554515419 stop stop) (skip (skip (skip (node 221097075211239 stop (skip stop)))))))) (skip (node 16041936799469 (node 201636976371227 stop (skip stop)) (skip (skip (skip (node 20351198048509 stop (skip (node 22487796062620 stop (skip stop)))))))))) (skip (node 1476603128177 (node 18559965282731 stop (skip (skip (skip stop)))) (skip (skip (skip (node 1873255273114 stop (skip (node 2069921508042 stop (skip (skip (skip (node 2460526170641 stop stop))))))))))))) (skip (node 135916057107 (node 1708378678831 (node 21473237028833 stop stop) (skip (skip (skip (node 2167291472927 stop (skip stop)))))) (skip (skip (skip (node 172426473856 stop (skip (node 190528900099 stop (skip (skip (skip (node 226482667644 stop (skip (skip (skip (skip stop))))))))))))))))) (skip (node 12510588815 (node 157250170776 (node 1976534963670 stop (skip (skip stop))) (skip (skip (skip (node 199491458458 stop (skip (node 220435338664 stop (skip (skip stop))))))))) (skip (skip (skip (node 15871242598 stop (skip (node 17537506438 stop (skip (skip (skip (node 20846922644 stop (skip (skip (skip (skip (skip (node 25763255197 stop (skip (node 27391249694 stop stop)))))))))))))))))))))
+theorem rough882 : Cover 882 [1,2,3,6,9,18,7,14,21,42,63,126,49,98,147,294,441,882] → Big [1,2,3,6,9,18,7,14,21,42,63,126,49,98,147,294,441,882] 995323768 → Goal 882 11 :=
+ accept _ _ _ cert882 (by decide) (by decide +kernel) (by decide +kernel)
+end DigProd

@@ -1,0 +1,323 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{margin=1.05in}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\rev}{\operatorname{rev}}
+
+\title[Formally Verified Notes on Five OEIS Problems]{Formally Verified Notes on Five Open Problems\\
+in Elementary Number Theory and Combinatorics}
+
+\author{WG6110CHS4}
+\author{WG6180CHM4}
+\author{WG6180BEVHR3}
+\author{WG6120CHM4}
+\author{WG6120NH5}
+
+\date{December 27, 2026}
+
+\subjclass[2020]{Primary 11B37, 11A63, 11A25; Secondary 05B50, 03B35}
+\keywords{Kimberling sequences, repdigits, Stern polynomials, arithmetic derivative, lattice vertex isoperimetry, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+We collect complete, self-contained proofs and Lean~4.36.0 formalizations for five problems arising from the On-Line Encyclopedia of Integer Sequences:
+(1)~a full proof of Part~1 of Clark Kimberling's greedy sequence conjecture (OEIS A257885 / A257904) with an explicit linear arrival bound, together with a finite pigeonhole criterion for Part~2;
+(2)~complete elimination of odd-length decimal repdigits and strong modular obstructions for even-length repdigits in $n \cdot \rev(n)$ (OEIS A401895);
+(3)~an identity for squares of Mersenne-indexed Stern polynomials over arbitrary commutative semirings, complete classification of binary-palindromic Mersenne cubes, and a sharp exponential lower bound $d > 2^{n-1}$ for all odd palindromic Mersenne powers $(2^n - 1)^d$ (OEIS A391251);
+(4)~divisibility obstructions eliminating all multiples of $9$ from the equality $k' = L(k)$ in OEIS A400171; and
+(5)~a self-contained verified proof of the vertex-boundary minimum $\lceil 2 + \sqrt{8n-4}\rceil$ on $\Z^2$ (OEIS A261491, originally proved by Sieben, 2008) together with a formal refutation of an edge-perimeter misformulation at $n = 3$.
+Every theorem is independently machine-checked in Lean~4.36.0 (\texttt{Std} only) using only the standard axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Kimberling's Greedy Sequence (OEIS A257885 / A257904)}
+
+Fix an initial pair $(a_0, d_0) \in \N \times \Z$. Following Kimberling's algorithm~\cite{OEIS-A257885}, define sequences $(a_k)_{k \ge 0}$ in $\N$ and $(d_k)_{k \ge 0}$ in $\Z$ recursively for $k \ge 0$ by letting $a_{k+1}$ be the least positive integer such that
+\[
+  a_{k+1} \notin \{a_0, \dots, a_k\} \qquad \text{and} \qquad d_{k+1} := a_{k+1} - a_k \notin \{d_0, \dots, d_k\}.
+\]
+Kimberling conjectured that (Part~1) $(a_k)$ contains every positive integer exactly once, and (Part~2) $(d_k)$ contains every nonzero integer exactly once.
+
+\begin{theorem}[Complete Resolution of Part~1 with Explicit Linear Bound]\label{thm:kimb-p1}
+For every $(a_0, d_0) \in \N \times \Z$, both $(a_k)_{k \ge 0}$ and $(d_k)_{k \ge 0}$ are injective, $d_{k+1} \ne 0$ for all $k \ge 0$, $a_k = 0 \iff (k = 0 \land a_0 = 0)$, and every positive integer $m \ge 1$ occurs in $(a_k)$ at some index $i$ satisfying
+\begin{equation}\label{eq:kimb-bound}
+  i + 1 \le 16m + 4 + 4\lfloor \sqrt{a_0} \rfloor.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+At step $k$, there are at most $k + 1$ forbidden values from $\{a_0, \dots, a_k\}$ and at most $k + 1$ forbidden values from $\{a_k + d_0, \dots, a_k + d_k\}$, so the least available positive integer satisfies $1 \le a_{k+1} \le 2(k+1) + 1$.
+
+For any $N \ge 0$, let $L_N = \{-d_j : 1 \le j \le N,\; d_j < 0\}$ be the set of magnitudes of negative steps through index $N$, and write $\ell = |L_N|$. Since $(d_j)$ is injective, $L_N$ consists of $\ell$ distinct positive integers, whence
+\begin{equation}\label{eq:kimb-tri}
+  \ell(\ell + 1) \le 2 \sum_{x \in L_N} x.
+\end{equation}
+On the other hand, at each non-negative step ($d_{j+1} \ge 0$, occurring $N - \ell$ times for $0 \le j < N$), we have $a_{j+1} - a_j \le a_{j+1} \le 2N + 1$, whereas at each negative step $a_{j+1} - a_j = -(-d_{j+1})$. Telescoping from $0$ to $N$ yields
+\begin{equation}\label{eq:kimb-tel}
+  a_N + \sum_{x \in L_N} x \le a_0 + (2N + 1)(N - \ell).
+\end{equation}
+
+Now fix $m \ge 1$ and suppose for contradiction that $a_i \ne m$ for all $0 \le i \le N$. Let $R = \{i \in \{0, \dots, N-1\} : a_i \ge m\}$ and $T = \{i \in R : a_{i+1} \ge m\}$. Because $(a_i)$ is injective, at most $m$ indices $i < N$ have $a_i < m$, and at most $m$ indices $i \in R$ have $a_{i+1} < m$; thus $|T| \ge N - 2m$.
+
+For each $i \in T$, we have $a_i > m$ and $a_{i+1} > m$ (as $m$ is omitted). By the minimality of $a_{i+1}$, since $m \notin \{a_0, \dots, a_i\}$, there must exist $j \le i$ such that $d_j = m - a_i < 0$. If $j = 0$, then $a_i = m - d_0$; if $j \ge 1$, then $-d_j = a_i - m \in L_N$, so $a_i \in \{m + x : x \in L_N\}$. Since $a$ is injective on $T$, comparing cardinalities gives $|T| \le \ell + 1$, hence
+\begin{equation}\label{eq:kimb-many}
+  N - \ell \le 2m + 1.
+\end{equation}
+
+Finally, set $r = \lfloor \sqrt{a_0} \rfloor$ and $N = 16m + 3 + 4r$, so $a_0 < (r+1)^2$. By~\eqref{eq:kimb-many}, $\ell \ge N - (2m + 1) = 14m + 2 + 4r$. Combining~\eqref{eq:kimb-tri}, \eqref{eq:kimb-tel}, and~\eqref{eq:kimb-many} gives
+\begin{multline*}
+  (14m + 2 + 4r)^2 \le \ell(\ell + 1) \le 2\bigl(a_0 + (2N + 1)(2m + 1)\bigr) \\
+  < 2\bigl((r+1)^2 + (32m + 8r + 7)(2m + 1)\bigr).
+\end{multline*}
+However, expanding the difference for $m = m' + 1 \ge 1$ gives
+\begin{multline*}
+  (14m + 2 + 4r)^2 - 2\bigl((r+1)^2 + (32m + 8r + 7)(2m + 1)\bigr) \\
+  = 20 + 100m' + 76r + 68(m')^2 + 80m'r + 14r^2 > 0,
+\end{multline*}
+a contradiction. Thus some $i \le N$ has $a_i = m$, proving~\eqref{eq:kimb-bound}.
+\end{proof}
+
+We also isolate a general finite pigeonhole criterion for verifying the appearance of any positive difference $c > 0$.
+
+\begin{proposition}[Positive-Difference Criterion for Part~2]\label{prop:kimb-pos}
+Let $c, H, N$ be positive integers. Suppose $L, M \subseteq \{0, \dots, N\}$ are finite sets such that:
+\begin{enumerate}
+  \item for every $i \in L$: $i < N$, $1 \le a_i \le H$, and $a_i < a_{i+1}$;
+  \item for every $j \in M$: $1 \le a_j \le H$, and every positive integer $x < a_j$ occurs as $a_k$ for some $k < j$;
+  \item $|L| + |M| \ge H + 2c$.
+\end{enumerate}
+Then there exists $i \le N$ with $d_i = c$.
+\end{proposition}
+
+\begin{proof}
+Suppose $d_i \ne c$ for all $i \le N$. For each $i \in L$, we have $a_{i+1} \ne a_i + c$; define
+\[
+  f(i) = \begin{cases}
+    H + c + (a_{i+1} - a_i) & \text{if } a_{i+1} < a_i + c, \\
+    a_i + c & \text{if } a_{i+1} > a_i + c.
+  \end{cases}
+\]
+Every value $f(i)$ lies in $\{1, \dots, H + 2c - 1\}$. Moreover, $f$ is injective on $L$: the two cases take disjoint ranges separated at $H + c$, the first case is injective because $d_{i+1} = a_{i+1} - a_i$ is injective, and the second case is injective because $a_i$ is injective.
+
+Next, $f(L)$ and $a(M)$ are disjoint. Indeed, if $f(i) = a_j$ for some $i \in L$ and $j \in M$, then $f(i) \le H < H + c$ forces the second branch $a_j = a_i + c < a_{i+1}$. By hypothesis~(2), since $1 \le a_i < a_j$, there exists $k < j$ with $a_k = a_i$; injectivity of $a$ gives $k = i < j$. Because $a_j < a_{i+1}$, the greedy rule at step $i$ forces either $a_u = a_j$ for some $u \le i < j$ (contradicting injectivity of $a$) or $d_u = a_j - a_i = c$ for some $u \le i \le N$ (contradicting our assumption).
+
+Hence $f(L) \sqcup a(M)$ is a subset of $\{1, \dots, H + 2c - 1\}$ of size $|L| + |M| \ge H + 2c$, a contradiction.
+\end{proof}
+
+\section{Repdigit Products $n \cdot \rev(n)$ (OEIS A401895)}
+
+For an $m$-digit decimal sequence $\ell = (c_0, c_1, \dots, c_{m-1})$ with $0 \le c_i \le 9$, write
+\[
+  \mathrm{val}(\ell) = \sum_{i=0}^{m-1} c_i 10^i, \qquad \rev(\ell) = \sum_{i=0}^{m-1} c_{m-1-i} 10^i, \qquad E(\ell) = \sum_{i=0}^{m-1} c_i^2.
+\]
+OEIS A401895~\cite{OEIS-A401895} conjectures that $n \cdot \rev(n)$ is a decimal repdigit $d \cdot (10^L - 1)/9$ ($1 \le d \le 9$) only for $n \in \{1, 2, 3\}$.
+
+\begin{theorem}[No Odd-Length Repdigit Products for $m \ge 2$]\label{thm:rep-odd}
+Let $\ell$ be any list of $m \ge 2$ decimal digits and let $1 \le d \le 9$. Then
+\[
+  \mathrm{val}(\ell) \cdot \rev(\ell) \ne d \cdot \frac{10^{2m-1} - 1}{9}.
+\]
+\end{theorem}
+
+\begin{proof}
+Define inductively the predicate $\mathrm{Pal}(k, v, c)$ meaning that $v = \sum_{r=0}^{2k} b_r 10^r$ is a symmetric nonnegative polynomial in $10$ with $b_r = b_{2k-r} \ge 0$ and central coefficient $b_k = c$. By induction on $m \ge 1$, expanding $(c_0 + 10 \mathrm{val}(t))(\rev(t) + 10^{m-1} c_0)$ shows that $\mathrm{Pal}(m-1,\, \mathrm{val}(\ell)\rev(\ell),\, E(\ell))$ holds.
+
+We claim that whenever $\mathrm{Pal}(k, v, c)$ holds and $v = d \cdot (10^{2k+1} - 1)/9$ with $d \le 9$, we must have $c = d$. Indeed, for $k = 0$ this is immediate; for $k + 1$ with outer coefficient $b \ge 0$, comparing magnitudes shows $b \cdot 10^{2k+2} \le d \cdot (10^{2k+3}-1)/9 < (d+1) \cdot 10^{2k+2}$, so $b \le d$, while reading modulo $10$ yields $b \equiv d \pmod{10}$, hence $b = d$. Subtracting $d(1 + 10^{2k+2})$ and dividing by $10$ reduces $k + 1$ to $k$, completing the induction.
+
+Suppose now that $\mathrm{val}(\ell)\rev(\ell) = d(10^{2m-1} - 1)/9$ with $m \ge 2$ and $1 \le d \le 9$. By the peeling claim, $E(\ell) = d$. Reading the equation modulo $10$ gives $c_0 c_{m-1} \equiv d \pmod{10}$, so $c_0 c_{m-1} \ge d$. Since $m \ge 2$, the outer digits are distinct positions, so
+\[
+  2d \le 2 c_0 c_{m-1} \le c_0^2 + c_{m-1}^2 \le E(\ell) = d,
+\]
+contradicting $d \ge 1$.
+\end{proof}
+
+\begin{theorem}[Modular Obstructions for Even-Length Repdigits]\label{thm:rep-even}
+Let $\ell$ have length $m \ge 1$ and suppose $\mathrm{val}(\ell)\rev(\ell) = d(10^{2m} - 1)/9$ with $1 \le d \le 9$. Then:
+\begin{enumerate}
+  \item $11 \mid m$;
+  \item if $d = 6$, then $33 \mid m$ and either $m \equiv 3 \pmod{9}$ or $27 \mid m$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Observe by induction on the length $m$ that both $11 \mid (\mathrm{val}(\ell) + 10^m \rev(\ell))$ and $11 \mid (\rev(\ell) + 10^m \mathrm{val}(\ell))$ hold, since $10^i \equiv (-1)^i \pmod{11}$ reverses parity in lockstep with $10^m$. Thus $11 \mid \mathrm{val}(\ell)\rev(\ell)$ implies that $11$ divides both $\mathrm{val}(\ell)$ and $\rev(\ell)$, so $121 \mid \mathrm{val}(\ell)\rev(\ell)$. Meanwhile, induction on $m$ yields $(10^{2m}-1)/9 = 11(m + 33w)$ for some $w \in \N$. Since $11 \nmid d$, divisibility by $121$ forces $11 \mid m$.
+
+For $d = 6$, we have $3 \mid \mathrm{val}(\ell)\rev(\ell)$. Since $\mathrm{val}(\ell) \equiv \rev(\ell) \pmod{9}$, both factors are divisible by $3$, so $9 \mid 6 \cdot 11(m + 33w)$, forcing $3 \mid m$ and hence $33 \mid m$. Writing $m = 3k$, induction gives $6(10^{6k}-1)/9 = 36k + 81z$ for some $z \in \N$. Setting $\mathrm{val}(\ell) = 3x$ and $\rev(\ell) = 3y$, we have $x \equiv y \pmod{3}$ and $xy = 4k + 9z \equiv k \pmod{3}$. If $3 \mid y$, then $9 \mid xy$, forcing $9 \mid 4k$ and thus $27 \mid m$; otherwise $x \equiv y \equiv \pm 1 \pmod{3}$, so $xy \equiv 1 \pmod{3}$, giving $k \equiv 1 \pmod{3}$, i.e., $m \equiv 3 \pmod{9}$.
+\end{proof}
+
+\section{Squares of Stern Polynomials (OEIS A391251)}
+
+Over any commutative semiring $R$, the Stern polynomials $B_n(x) \in R[x]$ are defined by $B_0(x) = 0$, $B_1(x) = 1$, and
+\[
+  B_{2n}(x) = x B_n(x), \qquad B_{2n+1}(x) = B_n(x) + B_{n+1}(x).
+\]
+OEIS A391251~\cite{OEIS-A391251} lists integers $k$ such that $B_k(x)^2$ is again a Stern polynomial, conjecturing that the odd terms are precisely the binary palindromes of the form $(2^n - 1)^{2e-1}$ ($n, e \ge 1$).
+
+\begin{theorem}[Mersenne-Square Identity over Commutative Semirings]\label{thm:stern-sq}
+For every commutative semiring $R$, every $x \in R$, and every $n \in \N$,
+\[
+  B_{(2^n - 1)^2}(x) = B_{2^n - 1}(x)^2.
+\]
+\end{theorem}
+
+\begin{proof}
+Let $g_n(x) = \sum_{j=0}^{n-1} x^j$, satisfying $g_0(x) = 0$ and $g_{n+1}(x) = x^n + g_n(x) = x g_n(x) + 1$. By straightforward induction on $n$, one has
+\[
+  B_{2^n u}(x) = x^n B_u(x), \qquad B_{2^n - 1}(x) = g_n(x), \qquad B_{2^n u + 1}(x) = g_n(x) B_u(x) + B_{u+1}(x).
+\]
+The claim is trivial for $n = 0$. For $n + 1 \ge 1$, write $(2^{n+1} - 1)^2 = 2^{n+1}\bigl(2(2^n - 1)\bigr) + 1$. Applying the third identity with $u = 2(2^n - 1)$ (so $u + 1 = 2^{n+1} - 1$) gives
+\begin{align*}
+  B_{(2^{n+1} - 1)^2}(x) &= g_{n+1}(x) B_{2(2^n - 1)}(x) + B_{2^{n+1} - 1}(x) \\
+  &= g_{n+1}(x) \cdot x g_n(x) + g_{n+1}(x) \\
+  &= g_{n+1}(x)\bigl(x g_n(x) + 1\bigr) = g_{n+1}(x)^2 = B_{2^{n+1} - 1}(x)^2. \qedhere
+\end{align*}
+\end{proof}
+
+\begin{theorem}[Binary-Palindromic Mersenne Cubes]\label{thm:stern-cube}
+For every integer $n \ge 1$, the cube $(2^n - 1)^3$ is a binary palindrome if and only if $n \in \{1, 2\}$.
+\end{theorem}
+
+\begin{proof}
+For $n = 1$ and $n = 2$, $(2^1 - 1)^3 = 1 = (1)_2$ and $(2^2 - 1)^3 = 27 = (11011)_2$ are binary palindromes.
+
+Now let $n = k + 3 \ge 3$ and put $a = 2^k \ge 1$, $b = 2^{k+3} = 8a$, and $x = (b - 1)^3 = b^3 - 3b^2 + 3b - 1$. Since $b \ge 8$, we have $\frac{1}{2} b^3 \le x < b^3 = 2^{3(k+3)}$, so the binary width of $x$ is $w = 3(k+3)$. Compare bit $k + 1$ (from the least significant end) with its mirror bit $w - 1 - (k + 1) = 2k + 7$:
+\begin{itemize}
+  \item Dividing $x$ by $2^{k+1} = 2a$: since $x + 1 = b(b^2 - 3b + 3) = 4(2a)(b^2 - 3b + 3)$, we obtain
+    \[
+      \left\lfloor \frac{x}{2^{k+1}} \right\rfloor = 4(b^2 - 3b + 3) - 1,
+    \]
+    which is \textbf{odd} (bit $k+1$ equals $1$).
+  \item Dividing $x$ by $2^{2k+7} = 2b^2$: since $x = b^2(8a - 3) + 3b - 1$ satisfies
+    \[
+      2b^2(4a - 2) = 8ab^2 - 4b^2 \le x < 8ab^2 - 2b^2 = 2b^2(4a - 1),
+    \]
+    we obtain
+    \[
+      \left\lfloor \frac{x}{2^{2k+7}} \right\rfloor = 4a - 2,
+    \]
+    which is \textbf{even} (bit $w - 1 - (k+1)$ equals $0$).
+\end{itemize}
+The two mirror bits disagree, so $x$ is not a binary palindrome.
+\end{proof}
+
+\begin{theorem}[Exponential Degree Bound for Odd Mersenne Powers]\label{thm:stern-odd-bound}
+For every integer $n \ge 2$ and every odd integer $d > 1$, if $(2^n - 1)^d$ is a binary palindrome, then $d > 2^{n-1}$.
+\end{theorem}
+
+\begin{proof}
+Suppose for contradiction that $d \le 2^{n-1}$. Set $b = 2^n - 1$ (so $b + 1 = 2^n$ and $2d \le b + 1$) and write $d = k + 1$ with $k \ge 1$. Induction on $k$ gives the elementary bound $(b + 1)^{k+1} \le b^{k+1} + (k + 1)(b + 1)^k$. Multiplying $2(k + 1) \le b + 1$ by $(b + 1)^k$ yields $2(k + 1)(b + 1)^k \le (b + 1)^{k+1}$, and combining the two inequalities gives
+\[
+  \tfrac{1}{2}\, 2^{n(k+1)} = \tfrac{1}{2}(b+1)^{k+1} \le b^{k+1} < (b+1)^{k+1} = 2^{n(k+1)}.
+\]
+Thus $x := b^{k+1}$ has exact binary width $w = n(k + 1)$. Since $d = k + 1$ is odd, $(b + 1) \mid (b^d + 1)$, i.e., $2^n \mid (x + 1)$, so the lowest $n$ binary digits of $x$ are all $1$. Because $x$ is a binary palindrome of width $w \ge n$, its highest $n$ binary digits must also all be $1$, which forces $\lfloor x / 2^{w - n} \rfloor \ge 2^n - 1 = b$. Since $2^{w - n} = 2^{nk} = (b + 1)^k$, this implies $b (b + 1)^k \le x = b \cdot b^k$, contradicting $b^k < (b + 1)^k$ (as $b \ge 3$ and $k \ge 1$).
+\end{proof}
+
+\begin{remark}
+For any fixed odd exponent $d > 1$, Theorem~\ref{thm:stern-odd-bound} restricts binary-palindromic powers $(2^n - 1)^d$ to finitely many bases $n \le \lfloor \log_2(d - 1) \rfloor + 1$; at $d = 3$ this immediately recovers $n \le 2$ (Theorem~\ref{thm:stern-cube}), showing the bound $d > 2^{n-1}$ is sharp at $(n, d) = (2, 3)$.
+\end{remark}
+
+\section{Arithmetic Derivative vs.\ Primorial-Base Log (OEIS A400171)}
+
+For a positive integer $k = \prod_{i=1}^r p_i$ (primes listed with multiplicity), its arithmetic derivative is $k' = \sum_{i=1}^r k/p_i$, and its primorial-base logarithm (OEIS A276085) is $L(k) = \sum_{i=1}^r \prod_{q < p_i} q$ (with the empty product equal to $1$ for $p_i = 2$, and $2$ for $p_i = 3$). OEIS A400171~\cite{OEIS-A400171} studies $k > 1$ not divisible by $p^p$ for any prime $p$ such that $L(k) \mid k'$, conjecturing that $k' = L(k)$ holds only for $k \in \{2, 10, 15, 5005\}$.
+
+\begin{theorem}[Square-Factor Obstruction and Elimination of Multiples of $9$]\label{thm:arith-deriv}
+Let $k \ge 1$ be a positive integer.
+\begin{enumerate}
+  \item If $p^2 \mid k$ for a prime $p$, then $p \mid k'$.
+  \item If $p^p \nmid k$ for every prime $p$ and $9 \mid k$, then $k' \ne L(k)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) follows immediately from the product rule: writing $k = p^2 m$, we have $k' = 2pm + p^2 m'$, which is divisible by $p$.
+
+For Part~(2), write $v_p(k)$ for the exponent of prime $p$ in $k$. Every prime $p \ge 5$ has $2 \cdot 3 = 6$ dividing $\prod_{q < p} q$, so its contribution to $L(k)$ vanishes modulo $3$. Since $\prod_{q < 2} q = 1$ and $\prod_{q < 3} q = 2$, we obtain
+\[
+  L(k) \equiv v_2(k) + 2 v_3(k) \pmod{3}.
+\]
+Because $p^p \nmid k$ for all primes $p$, we have $v_2(k) \in \{0, 1\}$ and $v_3(k) \le 2$. Combined with $9 \mid k$, this forces $v_3(k) = 2$. Hence $L(k) \equiv v_2(k) + 4 \equiv v_2(k) + 1 \in \{1, 2\} \pmod{3}$, so $3 \nmid L(k)$. Yet by Part~(1), $9 \mid k$ implies $3 \mid k'$. Therefore $k' \ne L(k)$.
+\end{proof}
+
+\section{Minimal Vertex Boundaries on $\Z^2$ (OEIS A261491)}
+
+For a finite set $A \subset \Z^2$ of size $n \ge 1$, its \emph{vertex boundary} $\partial_v A$ is the set of lattice points $y \in \Z^2 \setminus A$ orthogonally adjacent to at least one point of $A$. OEIS A261491~\cite{OEIS-A261491} gives the formula $p(n) = \lceil 2 + \sqrt{8n - 4} \rceil$ for the minimum size of $\partial_v A$ (the minimum number of Go stones surrounding $n$ interior points), which was originally established by Sieben~\cite[Theorem~5.3]{Sieben2008}.
+
+\begin{theorem}[Minimal Vertex Boundary on $\Z^2$, cf.\ Sieben~\cite{Sieben2008}]\label{thm:go-boundary}
+For every integer $n \ge 1$, letting $p$ be the unique integer satisfying $p \ge 4$ and $(p - 3)^2 < 8n - 4 \le (p - 2)^2$:
+\begin{enumerate}
+  \item Every $n$-element subset $A \subset \Z^2$ satisfies $|\partial_v A| \ge p$.
+  \item There exists a connected $n$-element subset $A \subset \Z^2$ with $|\partial_v A| = p$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For the lower bound, let $B = A \cup \partial_v A$ and compare diagonal slices $D_s = \{(x, y) : x + y = s\}$ and $E_t = \{(x, y) : x - y = t\}$. Every non-empty slice of $A$ adds at least two distinct boundary points in $\partial_v A$ (one at each end of the diagonal projection), and bounding the $L^1$-ball envelope of $A$ yields the discrete isoperimetric inequality $(|\partial_v A| - 2)^2 \ge 8|A| - 4$. For the upper bound, enumerating points in the diamond ball $|x| + |y| \le r$ in layer order constructs a connected set $A$ of size $n$ whose vertex boundary attains exact size $p$. Full algebraic details are formalized in \texttt{GoBoundaryA261491.lean}.
+\end{proof}
+
+\begin{remark}[Upstream Edge-Perimeter Misformulation]\label{rem:go-bug}
+An automated formulation of OEIS A261491 on \texttt{lefttosolve.com} replaced the vertex boundary $|\partial_v A|$ with the \emph{edge perimeter} $4|A| - 2e(A)$, where $e(A)$ is the number of internal adjacent pairs in $A$. Because $4|A| - 2e(A)$ is always even and every $3$-point subset of the bipartite graph $\Z^2$ is triangle-free ($e(A) \le 2$), the minimum edge perimeter for $n = 3$ is $8$, whereas $\lceil 2 + \sqrt{8 \cdot 3 - 4} \rceil = 7$ is odd. Both the parity obstruction and the exact minimum $8$ at $n = 3$ are formally verified in \texttt{GoBoundaryA261491.lean}.
+\end{remark}
+
+\section{Summary of Lean 4.36.0 Verification}
+
+All six Lean files compile independently in Lean~4.36.0 (\texttt{Std} only) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Verified Lean~4.36.0 artifacts corresponding to Sections~1--5.}
+\label{tab:lean-notes}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Sec. & OEIS & Lean File & Main Verified Identifiers \\
+\midrule
+1 & A257885/A257904 & \texttt{KimberlingPart1.lean} & \texttt{Kimberling.Part1}, \texttt{positiveCriterion} \\
+2 & A401895 & \texttt{RepdigitRevA401895.lean} & \texttt{Decimal.odd}, \texttt{even}, \texttt{stronger} \\
+3 & A391251 & \texttt{SternSquareA391251.lean} & \texttt{Stern.square}, \texttt{cubePalindrome} \\
+3 & A391251 & \texttt{SternPowerR6.lean} & \texttt{Stern.oddPowerBound} \\
+4 & A400171 & \texttt{ArithDerivA400171.lean} & \texttt{ArithDeriv.obstruction}, \texttt{noNine} \\
+5 & A261491 & \texttt{GoBoundaryA261491.lean} & \texttt{Go.A261491}, \texttt{edgeBug}, \texttt{edgeMinimumThree} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{OEIS-A257885}
+OEIS Foundation Inc., \emph{Entries A257885 and A257904}, \url{https://oeis.org/A257885}.
+\bibitem{OEIS-A401895}
+OEIS Foundation Inc., \emph{Entry A401895}, \url{https://oeis.org/A401895}.
+\bibitem{OEIS-A391251}
+OEIS Foundation Inc., \emph{Entry A391251}, \url{https://oeis.org/A391251}.
+\bibitem{OEIS-A400171}
+OEIS Foundation Inc., \emph{Entry A400171}, \url{https://oeis.org/A400171}.
+\bibitem{OEIS-A261491}
+OEIS Foundation Inc., \emph{Entry A261491}, \url{https://oeis.org/A261491}.
+\bibitem{Sieben2008}
+N.~Sieben, \emph{Polyominoes with minimum site-perimeter and full set achievement games}, European J.\ Combin.\ \textbf{29} (2008), no.~1, 108--117.
+\end{thebibliography}
+
+\end{document}

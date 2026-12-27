@@ -1,0 +1,324 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{hmargin=1.05in,vmargin=0.96in}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\perm}{\operatorname{perm}}
+
+\title[Vanishing and $2$-Adic Nonvanishing of Krawtchouk Permanents]{Vanishing and $2$-Adic Nonvanishing of Permanents\\
+of Krawtchouk Matrices (OEIS A397445)}
+
+\author{WG6180BEVHR3}
+\author{WG6120NH5}
+\author{WG6110CHS4}
+
+\date{December 27, 2026}
+
+\subjclass[2020]{Primary 15A15, 05A10; Secondary 11B65, 03B35}
+\keywords{Krawtchouk matrices, permanents, $2$-adic valuation, OEIS A397445, Lean 4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+For $N \ge 0$, the $(N+1) \times (N+1)$ Krawtchouk matrix $K_N$ has $(i,j)$-entry
+\[
+  K_N(i, j) = [x^i]\,(1 - x)^j (1 + x)^{N - j} = \sum_{k=0}^i (-1)^k \binom{j}{k}\binom{N - j}{i - k} \qquad (0 \le i, j \le N),
+\]
+and OEIS A397445 (introduced in June~2026) studies $a(n) := \perm(K_{n-1})$, conjecturing that $a(n) = 0$ if and only if $n \equiv 2$ or $3 \pmod{4}$.
+
+We establish five main results, all formally verified in Lean~4.36.0 (\texttt{Std} only, zero Mathlib). First, we give a complete proof of the vanishing direction: $a(n) = 0$ for every $n \equiv 2, 3 \pmod{4}$. Second, we prove the first infinite nonvanishing family: for every $k \ge 2$, the exact $2$-adic valuation is $v_2(a(2^k)) = 2^k - 1$, so $a(2^k) = 0 \iff k = 1$. The proof introduces a square-free polynomial-ring column operator $I + D_j$ and its signed-factorial inverse to isolate the leading full-row moment modulo $2^{2^k}$; the same machinery proves that the even-row submatrix $K_{2^{h+1}-1}(2i, f(j))$ has permanent valuation $2^h - 1$ for every map $f : \{0,\dots,2^h-1\} \to \{0,\dots,2^{h+1}-1\}$, even with arbitrary repeated columns. Third, we refute an auxiliary row-valuation guess at $n = 68$, showing $v_2\binom{67}{4} = 4$ yet $v_2(K_{67}(4, 4)) = 5$. Fourth, developing a square-free convolution algebra over dyadic-slope blocks, we prove a second infinite nonvanishing family: $v_2(a(3 \cdot 2^h)) = 4 \cdot 2^h - 2$ for every $h \ge 2$, so $a(3 \cdot 2^h) \ne 0$. Fifth, we prove a general dyadic block-joining lemma over disjoint binary supports and apply it to establish the exact valuation $v_2(a(44)) = 89$ (hence $a(44) \ne 0$, the first nonvanishing case beyond $2^k$ and $3 \cdot 2^h$).
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+For each integer $N \ge 0$, the $(N+1) \times (N+1)$ binary Krawtchouk matrix $K_N = (K_N(i, j))_{0 \le i, j \le N}$ is defined by the generating function
+\begin{equation}\label{eq:K-gf}
+  (1 - x)^j (1 + x)^{N - j} = \sum_{i=0}^N K_N(i, j)\, x^i,
+\end{equation}
+equivalently by the explicit binomial sum $K_N(i, j) = \sum_{k=0}^i (-1)^k \binom{j}{k}\binom{N-j}{i-k}$. Its permanent
+\[
+  a(n) := \perm(K_{n-1}) = \sum_{\sigma \in S_n} \prod_{j=0}^{n-1} K_{n-1}(\sigma(j), j) \qquad (n \ge 1)
+\]
+forms OEIS A397445~\cite{OEIS-A397445}, beginning $1, 0, 0, 24, 32, 0, 0, 294912, 16056320, \dots$. It was conjectured on OEIS A397445 that
+\[
+  a(n) = 0 \iff n \equiv 2 \text{ or } 3 \pmod{4}.
+\]
+
+In this paper we completely prove the vanishing implication ($\Leftarrow$), establish the first infinite nonvanishing family $n = 2^k$ ($k \ge 2$) via an exact $2$-adic valuation theorem, refute a natural auxiliary row-valuation hypothesis at $n = 68$, prove a second infinite nonvanishing family $n = 3 \cdot 2^h$ ($h \ge 2$), and introduce a general dyadic block-joining theorem over square-free convolution yielding the exact $2$-adic valuation $v_2(a(44)) = 89$. Every theorem in this paper is independently kernel-verified in Lean~4.36.0.
+
+\section{The Vanishing Direction ($n \equiv 2, 3 \pmod{4}$)}
+
+\begin{lemma}[Row-Reversal Symmetry]\label{lem:flip}
+For all $0 \le i, j \le N$,
+\[
+  K_N(N - i, j) = (-1)^j K_N(i, j).
+\]
+\end{lemma}
+
+\begin{proof}
+Replacing $x$ by $x^{-1}$ in~\eqref{eq:K-gf} and multiplying by $x^N$ yields
+\[
+  \sum_{i=0}^N K_N(i, j)\, x^{N - i} = x^N (1 - x^{-1})^j (1 + x^{-1})^{N - j} = (x - 1)^j (x + 1)^{N - j} = (-1)^j (1 - x)^j (1 + x)^{N - j}.
+\]
+Comparing the coefficient of $x^i$ on both sides gives $K_N(N - i, j) = (-1)^j K_N(i, j)$.
+\end{proof}
+
+\begin{theorem}[Complete Vanishing Half of OEIS A397445]\label{thm:vanish}
+For every integer $n \ge 1$ with $n \equiv 2$ or $3 \pmod{4}$, $\perm(K_{n-1}) = 0$.
+\end{theorem}
+
+\begin{proof}
+Reversing the order of the rows $i \mapsto (n - 1) - i$ is a permutation of the row index set $\{0, \dots, n - 1\}$, so it leaves the permanent unchanged. By Lemma~\ref{lem:flip}, multiplying column $j$ by $(-1)^j$ factors out of the permanent as
+\[
+  \perm(K_{n-1}) = \left(\prod_{j=0}^{n-1} (-1)^j\right) \perm(K_{n-1}) = (-1)^{n(n-1)/2} \perm(K_{n-1}).
+\]
+When $n \equiv 2$ or $3 \pmod{4}$, the triangular number $n(n-1)/2$ is odd, yielding $\perm(K_{n-1}) = -\perm(K_{n-1})$, and therefore $\perm(K_{n-1}) = 0$.
+\end{proof}
+
+\section{Square-Free Column Operators and Exact $2$-Adic Valuation for $n = 2^k$}
+
+To prove nonvanishing, we compute the exact $2$-adic valuation $v_2(\perm(M))$ for integer matrices whose row-product moments satisfy dyadic divisibility.
+
+\subsection{The operator $I + D_j$ and signed-factorial inversion}
+
+Let $\mathcal{F}$ denote the space of functions $F$ from finite lists of row indices to $\Z$ (encoding coefficients of square-free monomials in row variables $y_i$). For any vector $f : \N \to \Z$, define the derivation-like operator $D_f : \mathcal{F} \to \mathcal{F}$ by $D_f F(\emptyset) = 0$ and
+\[
+  (D_f F)(x :: L) = f(x) F(L) + (D_f (F \circ \mathrm{cons}_x))(L),
+\]
+so that on any duplicate-free list $L$, $(D_f F)(L) = \sum_{x \in L} f(x) F(L \setminus \{x\})$. Set $\Phi_f := I + D_f$, and for a matrix $M$ and column list $C = (j_1, \dots, j_m)$ define
+\[
+  P_M(C) := \Phi_{M(\cdot, j_1)} \circ \dots \circ \Phi_{M(\cdot, j_m)}(\mathbf{1}_{\emptyset}).
+\]
+Then the operators $\Phi_f$ commute pairwise, and on any duplicate-free row list $R$ of length $|R| \ge |C|$,
+\[
+  P_M(C)(R) = \begin{cases} \perm(M_{R, C}) & \text{if } |R| = |C|, \\ 0 & \text{if } |R| > |C|. \end{cases}
+\]
+
+For any weight sequence $w : \N \to \Z$, define the weighted multi-insertion operator $\mathrm{spread}_{w, f}$ recursively by $(\mathrm{spread}_{w, f} F)(\emptyset) = w(0) F(\emptyset)$ and
+\[
+  (\mathrm{spread}_{w, f} F)(x :: L) = f(x) \bigl(\mathrm{spread}_{w(\cdot+1), f} F\bigr)(L) + \bigl(\mathrm{spread}_{w, f}(F \circ \mathrm{cons}_x)\bigr)(L).
+\]
+Let $\mathrm{sf}(m) := (-1)^m m!$ denote the signed factorial.
+
+\begin{lemma}[Signed-Factorial Inversion and Leading Moments]\label{lem:exactP}
+\begin{enumerate}
+  \item For every $f : \N \to \Z$ and $F \in \mathcal{F}$, $\mathrm{spread}_{\mathrm{sf}, f}(\Phi_f F) = F$.
+  \item For any column list $C$ and row list $R$, write the row-product moment
+    \[
+      \mu_M(C, R) := \sum_{j \in C} \prod_{i \in R} M(i, j).
+    \]
+    Fix $h \ge 0$ and suppose $2^h \mid \mu_M(C, L)$ for every list $L$. Then for every nonempty list $R$ with $|R| \le 2^h$,
+    \begin{equation}\label{eq:leading}
+      2^{|R|} \;\Big|\; \Bigl(P_M(C)(R) - \mathrm{sf}(|R| - 1)\, \mu_M(C, R)\Bigr).
+    \end{equation}
+  \item In particular, if $|C| = |R| = 2^h$, $R$ is duplicate-free, and $v_2(\mu_M(C, R)) = h$, then
+    \[
+      v_2\bigl(\perm(M_{R, C})\bigr) = 2^h - 1.
+    \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) follows by induction on list length using the shift identity
+\[
+  \mathrm{spread}_{\mathrm{sf}(s + \cdot + 1), f}(\Phi_f F) = -(s + 1)\, \mathrm{spread}_{\mathrm{sf}(s + \cdot), f}(F).
+\]
+For~(2), applying the Laplace expansion $P_M(C)(x :: L) = \sum_{j \in C} M(x, j)\, \mathrm{spread}_{\mathrm{sf}, M(\cdot, j)}(P_M(C))(L)$ and inducting on $n = |R| \le 2^h$ separates the full-row moment $\mathrm{sf}(n - 1)\mu_M(C, R)$ from products of strictly shorter blocks $u, v$ with $|u| + |v| = n$ and $|u|, |v| < n$. For every proper size $1 \le s < 2^h$, Legendre's formula gives
+\[
+  v_2\bigl(2^h \cdot \mathrm{sf}(s - 1)\bigr) = h + (s - 1) - s_2(s - 1) \ge s,
+\]
+with strict equality $v_2(2^h \cdot \mathrm{sf}(2^h - 1)) = 2^h - 1$ precisely when $s = 2^h$ (since $s_2(2^h - 1) = h$). Hence every proper block vanishes modulo $2^n$, establishing~\eqref{eq:leading}. When $|R| = |C| = 2^h$ and $v_2(\mu_M(C, R)) = h$, the term $\mathrm{sf}(2^h - 1)\mu_M(C, R)$ has exact $2$-adic valuation $2^h - 1$ while the error in~\eqref{eq:leading} is divisible by $2^{2^h}$, giving Part~(3).
+\end{proof}
+
+\subsection{Dyadic variation and exact valuation of $a(2^k)$}
+
+We say that $f : \N \to \Z$ satisfies $\mathrm{Varies}(f, b, e)$ if $2^{a + e + 1} \mid (f(j + 2^a) - f(j))$ whenever $j + 2^a < b$.
+
+\begin{lemma}[Dyadic Variation of Krawtchouk Columns]\label{lem:kvar}
+For every $N \ge 0$ and every row list $L$, the column product $w_L(j) := \prod_{i \in L} K_N(i, j)$ satisfies $\mathrm{Varies}(w_L, N + 1, 0)$. Consequently, for every $h \ge 0$ with $2^h \le N + 1$,
+\[
+  2^h \;\Big|\; \sum_{j=0}^{2^h - 1} w_L(j).
+\]
+Moreover, if $f$ satisfies $\mathrm{Varies}(f, 2^{h+1}, 0)$, $f(2^{h+1} - 1 - j) = f(j)$ for all $j < 2^{h+1}$, and $f(0)$ is odd, then $v_2\bigl(\sum_{j=0}^{2^{h+1}-1} f(j)\bigr) = h + 1$.
+\end{lemma}
+
+\begin{proof}
+From~\eqref{eq:K-gf}, $(1 - x)^{j+1}(1 + x)^{N - j - 1} - (1 - x)^j(1 + x)^{N - j} = -2x (1 - x)^j (1 + x)^{N - 1 - j}$, giving the Pascal-type recurrence
+\[
+  K_N(i, j + 1) - K_N(i, j) = -2 K_{N-1}(i - 1, j).
+\]
+Induction on $a$ (and on the length of $L$ via the discrete Leibniz rule) proves $2^{a+1} \mid (w_L(j + 2^a) - w_L(j))$. Pairing $j$ with $j + 2^{h-1}$ inductively yields $2^{h + e} \mid \bigl(\sum_{j=0}^{2^h-1} f(j) - 2^h f(0)\bigr)$ under $\mathrm{Varies}(f, b, e)$. For symmetric $f$ on $[0, 2^{h+1})$, pairing odd and even indices via $j \mapsto 2^{h+1} - 1 - j$ gives $\sum_{j=0}^{2^{h+1}-1} f(j) = 2 \sum_{u=0}^{2^h - 1} f(2u)$; since $u \mapsto f(2u)$ satisfies $\mathrm{Varies}(\cdot, 2^h, 1)$, the inner sum is $2^h f(0) \pmod{2^{h+1}}$, whence the total sum has exact $2$-adic valuation $h + 1$.
+\end{proof}
+
+\begin{theorem}[First Infinite Nonvanishing Family of OEIS A397445]\label{thm:powers}
+For every integer $k \ge 2$,
+\[
+  v_2\bigl(a(2^k)\bigr) = 2^k - 1.
+\]
+In particular, $a(2^k) = 0$ if and only if $k = 1$.
+\end{theorem}
+
+\begin{proof}
+Write $k = h + 2 \ge 2$, $n = 2^k$, and $N = n - 1$, with $R = C = (0, 1, \dots, n - 1)$. By Lemma~\ref{lem:kvar}, $2^k \mid \mu_{K_N}(C, L)$ for every list $L$. Moreover, every entry $K_{2^k - 1}(i, 0) = \binom{2^k - 1}{i}$ is odd (by Lucas's theorem), so $w_R(0)$ is odd. Using the column-reflection identity $K_N(i, N - j) = (-1)^i K_N(i, j)$ and the evenness of $\sum_{i=0}^{2^k - 1} i = 2^{k-1}(2^k - 1)$ for $k \ge 2$, we have $w_R(N - j) = w_R(j)$. By Lemma~\ref{lem:kvar}, $v_2(\mu_{K_N}(C, R)) = k$. Applying Lemma~\ref{lem:exactP}(3) yields $v_2(\perm(K_{2^k - 1})) = 2^k - 1$. Together with direct values $a(1) = 1$ and $a(2) = 0$, this gives $a(2^k) = 0 \iff k = 1$.
+\end{proof}
+
+\begin{theorem}[General Even-Row Submatrix Valuation]\label{thm:evenrows}
+For every $h \ge 0$ and every function $f : \{0, \dots, 2^h - 1\} \to \{0, \dots, 2^{h+1} - 1\}$ (even with arbitrary repeated values), the $2^h \times 2^h$ matrix $B(i, j) := K_{2^{h+1} - 1}(2i, f(j))$ satisfies
+\[
+  v_2\bigl(\perm(B)\bigr) = 2^h - 1.
+\]
+\end{theorem}
+
+\begin{proof}
+Let $N = 2^{h+1} - 1$ and $M(i, j) := K_N(f(i), 2j)$. By Krawtchouk duality $\binom{N}{j} K_N(i, j) = \binom{N}{i} K_N(j, i)$, the transpose of $B$ differs from $M$ only by scaling rows and columns by the odd binomial coefficients $\binom{2^{h+1}-1}{2i}$ and $\binom{2^{h+1}-1}{f(j)}$, which leaves the $2$-adic valuation of the permanent invariant. On $M$, restricting to even columns $2j$ boosts the variation exponent from $0$ to $1$ ($\mathrm{Varies}(w_L, 2^h, 1)$), immediately yielding $2^h \mid \mu_M(R, L)$ for all $L$ and $v_2(\mu_M(R, R)) = h$ (since $w_R(0)$ is odd). Lemma~\ref{lem:exactP}(3) gives $v_2(\perm(M)) = 2^h - 1$, hence $v_2(\perm(B)) = 2^h - 1$.
+\end{proof}
+
+\section{Refutation of the Auxiliary Row-Valuation Guess at $n = 68$}
+
+Empirical computations through $n = 40$ suggested the auxiliary hypothesis that the identity $v_2(K_{4t-1}(2r, j)) = v_2\binom{4t-1}{2r}$ might hold uniformly across every even row. This guess holds through $n = 64$, but fails at $n = 68$ (and indeed for every $n = 64u + 4$, $u \ge 1$).
+
+\begin{proposition}[Counterexample at $n = 68$]\label{prop:n68}
+For $N = 67$, $i = 4$, and $j = 4$,
+\[
+  \binom{67}{4} = 766{,}480 = 2^4 \cdot 47{,}905, \qquad K_{67}(4, 4) = 448{,}288 = 2^5 \cdot 14{,}009,
+\]
+so $v_2(K_{67}(4, 4)) = 5 \ne 4 = v_2\binom{67}{4}$.
+\end{proposition}
+
+\section{Square-Free Convolution, the Family $n = 3 \cdot 2^h$, and $v_2(a(44)) = 89$}\label{sec:3pow2}
+
+To handle column counts that are sums of distinct powers of $2$, we endow $\mathcal{F}$ with the commutative, associative \emph{square-free convolution}
+\[
+  (F \circledast G)(L) := \sum_{A \sqcup B = L} F(A) G(B),
+\]
+defined recursively by $(F \circledast G)(\emptyset) = F(\emptyset)G(\emptyset)$ and $(F \circledast G)(x :: L) = ((\mathrm{pre}_x F) \circledast G)(L) + (F \circledast (\mathrm{pre}_x G))(L)$. Define the homogeneous column operator $J_M(C)$ inductively by $J_M(\emptyset) = \mathbf{1}_{\emptyset}$ and $J_M(j :: C) = D_{M(\cdot, j)}(J_M(C))$. Then $J_M(C_1 \mathbin{++} C_2) = J_M(C_1) \circledast J_M(C_2)$, $J_M(C)(R) = P_M(C)(R) = \perm(M_{R, C})$ whenever $|R| = |C|$ and $R$ is duplicate-free, and $J_M(C)(R) = 0$ whenever $|R| \ne |C|$.
+
+Say that a row $f : \N \to \Z$ is \emph{nice of index $i$ on $[0, n)$}, written $\mathrm{Nice}_n(f, i)$, if there exists a slope sequence $g : \N \to \Z$ satisfying $\mathrm{Varies}(g, n - 1, 0)$, $f(j + 1) - f(j) = 2 g(j)$ for $j + 1 < n$, $f(0) \equiv 1 \pmod{2}$, and $g(0) \equiv i \pmod{2}$. Define the parity model function $W_b \in \mathcal{F}$ by
+\[
+  W_b(L) := \begin{cases} 1 + \sum_{i \in L} i & \text{if } |L| = b, \\ 0 & \text{otherwise.} \end{cases}
+\]
+
+\begin{lemma}[Dyadic Block Reduction and Block Joining]\label{lem:dyadic-block}
+\begin{enumerate}
+  \item If every row $M(i, \cdot)$ of an integer matrix $M$ satisfies $\mathrm{Nice}_n(M(i, \cdot), i)$, then for every $h \ge 2$, $b = 2^h$, and consecutive block $C = (t, t+1, \dots, t+b-1)$ with $t + b \le n$, there exists $f \in \mathcal{F}$ such that
+    \[
+      J_M(C) = 2^{b-1} f \qquad \mathrm{and} \qquad f \equiv W_b \pmod{2}.
+    \]
+  \item For any $a, b \ge 1$ with $\binom{a + b}{a} \equiv 1 \pmod{2}$ (i.e., disjoint binary supports), if $f \equiv W_a \pmod{2}$ and $g \equiv W_b \pmod{2}$, then $f \circledast g \equiv W_{a + b} \pmod{2}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), the property $\mathrm{Nice}_n$ is multiplicative under the discrete product rule: whenever $\mathrm{Nice}_n(f_1, i_1)$ and $\mathrm{Nice}_n(f_2, i_2)$ hold, the product $f_1 f_2$ satisfies $\mathrm{Nice}_n(f_1 f_2, i_1 + i_2)$. By induction on $|L|$, every row-subset product $w_L(j) = \prod_{i \in L} M(i, j)$ satisfies $\mathrm{Nice}_n\bigl(w_L, \sum_{i \in L} i\bigr)$. Summing over a consecutive $2^h$-block ($h \ge 2$) via dyadic pairing of the slope gives
+\[
+  \mu_M(C, L) = 2^h \left(1 + \sum_{i \in L} i + 2z\right)
+\]
+for some $z \in \Z$. Applying Lemma~\ref{lem:exactP}(2) with $|R| = b = 2^h$ (and noting $v_2(\mathrm{sf}(b-1)) = b - 1 - h$ with odd cofactor) yields $J_M(C)(R) = 2^{b-1}(W_b(R) + 2z')$, proving~(1).
+
+For~(2), decompose $W_m = E_m + X_m$, where $E_m(L) = \mathbf{1}_{|L| = m}$ and $X_m = L_{\mathrm{idx}} \circledast E_{m-1}$ (with $L_{\mathrm{idx}}([i]) = i$). By induction on list length, $E_a \circledast E_b = \binom{a+b}{a} E_{a+b}$, $X_a \circledast E_b = \binom{a+b-1}{a-1} X_{a+b}$, and $X_a \circledast X_b$ is divisible by $2$ (since $L_{\mathrm{idx}} \circledast L_{\mathrm{idx}}$ is even). Using Pascal's identity $\binom{a+b-1}{a-1} + \binom{a+b-1}{b-1} = \binom{a+b}{a} \equiv 1 \pmod{2}$ gives $W_a \circledast W_b \equiv E_{a+b} + X_{a+b} = W_{a+b} \pmod{2}$, and congruence modulo~$2$ is preserved by $\circledast$.
+\end{proof}
+
+\begin{theorem}[Second Infinite Nonvanishing Family]\label{thm:three-pow2}
+Let $h \ge 2$, $B = 2^h$, and $N = 3B - 1$. Then
+\[
+  v_2\bigl(a(3 \cdot 2^h)\bigr) = 4B - 2.
+\]
+In particular, $a(3 \cdot 2^h) \ne 0$ for every $h \ge 2$.
+\end{theorem}
+
+\begin{proof}
+Because $N = 3B - 1$ has binary representation $1011\dots 1_2$ with a single zero bit at position $h$, Kummer's carry theorem gives $v_2\binom{N}{i} = 1$ for $B \le i < 2B$ and $v_2\binom{N}{i} = 0$ otherwise. Define the normalized integer matrix $U_B$ by dividing middle rows $B \le i < 2B$ of $K_N$ by $2$ and leaving outer rows unchanged; undoing this row normalization yields $\perm(K_N) = 2^B \perm(U_B)$.
+
+A direct $2$-adic analysis of Krawtchouk differences shows that every row $i$ of $U_B$ satisfies $\mathrm{Nice}_{3B}(U_B(i, \cdot), i)$. Outer rows inherit the slope directly from the recurrence $K_N(i, j+1) - K_N(i, j) = -2 K_{N-1}(i-1, j)$, while middle rows use the parity vanishing $\binom{N-r}{i-r} \equiv 0 \pmod{2}$ ($r \in \{1, 2, 3\}$) to boost the variation exponent by~$1$ prior to halving.
+
+Partition $\{0, \dots, 3B - 1\}$ into three consecutive $B$-column blocks $C_1, C_2, C_3$. By Lemma~\ref{lem:dyadic-block}(1), $J_{U_B}(C_m) = 2^{B-1} f_m$ with $f_m \equiv W_B \pmod{2}$ ($m = 1, 2, 3$), so
+\[
+  \perm(U_B) = J_{U_B}(C_1 \mathbin{++} C_2 \mathbin{++} C_3)(R) = 2^{3(B-1)} (f_1 \circledast f_2 \circledast f_3)(R),
+\]
+where $R = (0, 1, \dots, 3B - 1)$. Because $W_B(\emptyset) = 0$, the product of any two functions congruent to $W_B \pmod{2}$ is pointwise even (since $W_B \circledast W_B$ is even), whence replacing $f_1, f_2, f_3$ one by one with $W_B$ preserves the triple convolution modulo $4$:
+\[
+  (f_1 \circledast f_2 \circledast f_3)(R) \equiv (W_B \circledast W_B \circledast W_B)(R) \pmod{4}.
+\]
+Expanding $W_B = E_B + X_B$ and noting that $4 \mid B$ forces $\sum_{i=0}^{3B-1} i = \frac{3B(3B-1)}{2}$ to be even, the odd-index-sum terms cancel modulo $4$ while the leading combinatorial count is
+\[
+  (E_B \circledast E_B \circledast E_B)(R) = \frac{(3B)!}{(B!)^3} \equiv 2 \pmod{4}
+\]
+(as $v_2((3B)!/(B!)^3) = 3 s_2(B) - s_2(3B) = 3 - 2 = 1$). Consequently $(f_1 \circledast f_2 \circledast f_3)(R) \equiv 2 \pmod{4}$, giving $v_2(\perm(U_B)) = 3(B - 1) + 1 = 3B - 2$. Restoring the row factor $2^B$ yields $v_2(a(3B)) = 4B - 2$.
+\end{proof}
+
+Beyond $n = 2^k$ and $n = 3 \cdot 2^h$, Lemma~\ref{lem:dyadic-block} resolves multi-block binary decompositions whenever the normalized matrix satisfies $\mathrm{Nice}_n$. As a concrete first demonstration outside both infinite families, we establish the exact $2$-adic valuation at $n = 44 = 4 + 8 + 32$.
+
+\begin{theorem}[Exact $2$-Adic Valuation at $n = 44$]\label{thm:val44}
+For $n = 44$,
+\[
+  v_2\bigl(a(44)\bigr) = 89.
+\]
+In particular, $a(44) \ne 0$.
+\end{theorem}
+
+\begin{proof}
+Define the row scale $s_{44}(i) \in \{1, 2, 4, 8\}$ on $0 \le i < 44$ by $s_{44}(i) = 1$ on $[0,4) \cup [8,12) \cup [32,36) \cup [40,44)$, $s_{44}(i) = 8$ on $[12,16) \cup [28,32)$, $s_{44}(i) = 4$ on $[20,24)$, and $s_{44}(i) = 2$ on the remaining four blocks of length $4$. Then $\prod_{i=0}^{43} s_{44}(i) = 2^{48}$. Writing $K_{43}(i, j) = s_{44}(i) M_{44}(i, j)$, direct certified integer verification confirms that $M_{44}$ is an integer matrix whose $44$ rows all satisfy $\mathrm{Nice}_{44}(M_{44}(i, \cdot), i)$ and $\perm(K_{43}) = 2^{48} \perm(M_{44})$.
+
+Partition $\{0, \dots, 43\}$ into three consecutive dyadic blocks of sizes $4, 8, 32$. By Lemma~\ref{lem:dyadic-block}(1), their column operators equal $2^3 f_4$, $2^7 f_8$, and $2^{31} f_{32}$ with $f_s \equiv W_s \pmod{2}$. Since $\binom{40}{8}$ and $\binom{44}{4}$ are both odd, two applications of Lemma~\ref{lem:dyadic-block}(2) yield
+\[
+  f_4 \circledast (f_8 \circledast f_{32}) \equiv W_{44} \pmod{2}.
+\]
+Evaluating at $R = (0, 1, \dots, 43)$ gives $W_{44}(R) = 1 + \sum_{i=0}^{43} i = 1 + 946 = 947 \equiv 1 \pmod{2}$. Hence $v_2(\perm(M_{44})) = 3 + 7 + 31 = 41$, and restoring $2^{48}$ gives $v_2(a(44)) = 48 + 41 = 89$.
+\end{proof}
+
+\section{Formal Verification in Lean 4}
+
+Every theorem and lemma of Sections~2--5 is independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Verified Lean~4.36.0 theorem map for OEIS A397445 (8 modules).}
+\label{tab:lean-a397445}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Lean File(s) & Main Identifiers (\texttt{Krawtchouk.*}) \\
+\midrule
+Theorem~\ref{thm:vanish} & \texttt{KrawtchoukA397445.lean} & \texttt{perm\_zero\_of\_mod\_four}, \texttt{permDirect\_K\_binom\_zero\_of\_mod\_four} \\
+Lem.~\ref{lem:exactP}, Thm.~\ref{thm:powers} & \texttt{KrawtchoukNonzeroA397445.lean} & \texttt{exactP}, \texttt{powerValuation}, \texttt{nonzeroPower}, \texttt{allPowers} \\
+Theorem~\ref{thm:evenrows} & \texttt{KrawtchoukNonzeroA397445.lean} & \texttt{evenRows} \\
+Proposition~\ref{prop:n68} & \texttt{KrawtchoukNonzeroA397445.lean} & \texttt{rowLawFails} \\
+Slope \& row moments & \texttt{KrawtchoukSlopeR6}, \texttt{KRowsR6} & \texttt{More.momentSlope}, \texttt{More.row}, \texttt{More.blockMoment} \\
+Square-free conv. & \texttt{KConvR6.lean} & \texttt{More.concat}, \texttt{More.replaceThree}, \texttt{More.wCube} \\
+Theorem~\ref{thm:three-pow2} & \texttt{KrawtchoukMoreA397445.lean} & \texttt{More.normalized}, \texttt{triplePowerValuation}, \texttt{triplePowerNonzero} \\
+Lem.~\ref{lem:dyadic-block}, Thm.~\ref{thm:val44} & \texttt{KCheck44R6}, \texttt{Krawtchouk44R6} & \texttt{More.joined}, \texttt{More.genBlock}, \texttt{More.valuation44} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{OEIS-A397445}
+OEIS Foundation Inc., \emph{Entry A397445 (Permanent of the $n \times n$ Krawtchouk matrix)}, \url{https://oeis.org/A397445}, June 2026.
+\end{thebibliography}
+
+\end{document}
