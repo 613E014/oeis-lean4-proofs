@@ -1,0 +1,145 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{hmargin=1.05in,vmargin=0.96in}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\tr}{\operatorname{tr}}
+
+\title[Robust Control, Foster Synthesis, and OEIS A265649]{Formally Verified Robust Control (Kharitonov and Jury Criteria),\\
+Foster's First Theorem, Passive RLC Synthesis, and OEIS A265649}
+
+\author{WG6180CHM4}
+\author{WG6180BEVHR3}
+\author{WG6120CHM4}
+
+\date{December 31, 2026}
+
+\subjclass[2020]{Primary 93D09, 94C05, 05A19; Secondary 93C55, 03B35}
+\keywords{Kharitonov's theorem, Jury stability, Foster's theorem, positive-real impedance, passive RLC synthesis, OEIS A265649, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+We present self-contained rational algebraic proofs and independent Lean~4.36.0 (\texttt{Std} only, zero Mathlib) formalizations for three results spanning robust control theory, passive electrical network synthesis, and enumerative combinatorics:
+\begin{enumerate}
+  \item \textbf{Robust and Discrete-Time Control}: cubic and quartic Kharitonov interval-polynomial stability equivalences, Routh--Hurwitz factorization criteria, and degree-2 and degree-3 Jury/Schur discrete-time stability equivalences via the Cayley/bilinear transform, with four certified executable rational decision procedures.
+  \item \textbf{Electrical Network Synthesis}: Foster's first theorem $\sum_{e \in E} R_{\mathrm{eff}}(e)/R_e = |V| - 1$ for arbitrary connected finite resistive networks (via the resistance-weighted orthogonal projection), unconditional passive RLC closure under series, parallel, and inversion, and exact weak/strict/strong positive-real (PR) algebraic criteria for biquadratic rational impedances.
+  \item \textbf{OEIS A265649}: complete resolution of both open polynomial-triangle conjectures on OEIS A265649 (including exact verification of the decreasing-power Bessel ordering in A001497).
+\end{enumerate}
+\end{abstract}
+
+\maketitle
+
+\section{Robust and Discrete-Time Control (Kharitonov and Jury)}
+
+For cubic $a s^3 + b s^2 + c s + d$ and quartic $a s^4 + b s^3 + c s^2 + d s + e$ polynomials over a linearly ordered commutative ring (in particular $\Q$), define Routh--Hurwitz stability by strict positivity of all coefficients together with $bc > ad$ (cubic) or $\Delta := bcd - ad^2 - eb^2 > 0$ (quartic). For an independent coefficient box $a_i \in [\underline{a}_i, \overline{a}_i]$, the four Kharitonov corner polynomials $K_1, K_2, K_3, K_4$ select lower/upper endpoints according to the periodic patterns \texttt{--++}, \texttt{++--}, \texttt{-++-}, and \texttt{+--+}.
+
+\begin{theorem}[Cubic and Quartic Kharitonov Theorem and Jury/Schur Equivalence]\label{thm:kharitonov}
+\begin{enumerate}
+  \item \emph{(Kharitonov's Theorem)} Every polynomial in a cubic or quartic interval box is Routh--Hurwitz stable if and only if all four Kharitonov corner polynomials $K_1, K_2, K_3, K_4$ are Routh--Hurwitz stable.
+  \item \emph{(Jury/Schur--Cayley Equivalence)} For monic discrete-time polynomials $z^2 + a_1 z + a_0$ and $z^3 + a_2 z^2 + a_1 z + a_0$, Schur reduction, bilinear transformation $(1-s)^n p((1+s)/(1-s))$ into Routh--Hurwitz stability, and the explicit Jury inequalities
+    \[
+      |a_0| < 1,\quad 1 \pm a_1 + a_0 > 0 \qquad (\text{deg.\ } 2),
+    \]
+    \[
+      |a_0| < 1,\quad 1 + a_2 + a_1 + a_0 > 0,\quad 1 - a_2 + a_1 - a_0 > 0,\quad 1 - a_0^2 - a_1 + a_2 a_0 > 0 \qquad (\text{deg.\ } 3)
+    \]
+    are all equivalent.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For the cubic Kharitonov box, $bc - ad$ is minimized at $(a_+, b_-, c_-, d_+)$, which is $K_4$. For the quartic, $\Delta$ is minimized at $(a_+, c_-, e_+)$; fixing these and writing $F(b, d) = \Delta$, the division-free identity
+\[
+  v^2 F(b, d) - d^2 F(u, v) = (bv - ud)\bigl(cdv - e(bv + ud)\bigr)
+\]
+shows that $F(b, d) > 0$ follows from $F(b_-, d_+) > 0$ and $F(b_+, d_-) > 0$ (corners $K_2$ and $K_4$). For~(2), expanding $(1-s)^3 p((1+s)/(1-s))$ gives coefficients $(A, B, C, D) = (a-b+c-d, 3a-b-c+3d, 3a+b-c-3d, a+b+c+d)$ with $BC - AD = 8(a^2 - d^2 - ac + bd)$, establishing exact equivalence with Schur reduction and Jury's conditions.
+\end{proof}
+
+\section{Foster's First Theorem and Passive RLC Impedance Synthesis}
+
+Let $(V, E, R)$ be a connected finite resistive network with $R_e > 0$ and incidence matrix $D$. Let $P$ be the linear map sending any edge flow $I$ to the unique DC current $I_U$ with $D I_U = DI$.
+
+\begin{theorem}[Foster's First Theorem and Biquadratic Positive-Real Criterion]\label{thm:foster}
+\begin{enumerate}
+  \item \emph{(Foster's First Theorem)} For every connected finite resistive network $(V, E, R)$ (allowing parallel edges and self-loops),
+    \[
+      \sum_{e \in E} \frac{R_{\mathrm{eff}}(e)}{R_e} = |V| - 1.
+    \]
+  \item \emph{(Passive RLC Closure)} Passive rational impedances over $\Q(s)$ (satisfying $\mathrm{Re}(Z(i\omega)) \ge 0$ and uniform positive local lower bounds on every half-plane $\mathrm{Re}\, s \ge x > 0$) are unconditionally closed under series addition, inversion, and parallel composition, and include all positive $R$, $Ls$, and $1/(Cs)$ elements.
+  \item \emph{(Biquadratic PR Criterion)} For $Z(s) = (a_2 s^2 + a_1 s + a_0)/(b_2 s^2 + b_1 s + b_0)$ with $a_i, b_i > 0$, put $A = a_2 b_2$, $B = a_0 b_0$, and $T = a_2 b_0 + a_0 b_2 - a_1 b_1$. Then $Z$ is positive-real (equivalently passive) if and only if $T \le 0$ or $T^2 \le 4AB$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For~(1), $P$ is the resistance-weighted orthogonal projection onto potential-induced currents, with diagonal entries $P_{ee} = R_{\mathrm{eff}}(e)/R_e$. Fixing a root $r \in V$ and letting $C_v$ be the unique DC current for $\mathbf{e}_v - \mathbf{e}_r$ (feasible by connectivity), we have $P = CD$ and hence $\sum_e R_{\mathrm{eff}}(e)/R_e = \tr(CD) = \tr(DC) = \sum_{v \in V}(1 - \mathbf{1}_{v=r}) = |V| - 1$.
+
+For~(2), writing $M_Z(s) = \mathrm{Re}(P(s)\overline{Q(s)})$, the identities $M_{Z_1+Z_2} = M_1 |Q_2|^2 + M_2 |Q_1|^2$, $M_{1/Z} = M_Z$, and $|P_1 Q_2 + P_2 Q_1|^2 = 4 M_1 M_2 + |P_1 \overline{Q_2} - \overline{P_2} Q_1|^2$ yield unconditional passive closure. For~(3), $4A M_Z(i\omega) = (T - 2A\omega^2)^2 + 4AB - T^2$, and rational grid approximation of $\sqrt{T/(2A)}$ proves that $T > 0$ with $T^2 > 4AB$ always admits a rational frequency $\omega$ with $M_Z(i\omega) < 0$.
+\end{proof}
+
+\section{Resolution of Both Open Conjectures on OEIS A265649}
+
+Define $T(0, 0) = 1$, $T(n, k) = 0$ outside $0 \le k \le n$, and $T(n+1, k) = T(n, k-1) + (2n + 1 + k) T(n, k)$ (OEIS A265649~\cite{OEIS-A265649}). Let $A001497(m, j) = \frac{(m + j)!}{2^j j! (m - j)!}$ (decreasing-power Bessel coefficients) and $A021009(m, k) = (-1)^k \frac{m!}{k!} \binom{m}{k}$.
+
+\begin{theorem}[OEIS A265649 Conjectures 1 and 2]\label{thm:a265649}
+For all $0 \le k \le n$:
+\begin{enumerate}
+  \item $T(n, k) = 2^{n-k} (n - k)! \binom{n}{k} \sum_{j=0}^{n-k} (-1/4)^j \binom{2j + k}{j} \binom{n}{j + k}$.
+  \item For $n \ge 1$, $T(n, k) = (-1)^k \sum_{j=0}^{n-1} A001497(n - 1, n - 1 - j)\, A021009(j + 1, k)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For~(1), setting $F_k(r) = (-1/4)^{r-k}\binom{2r-k}{r-k}$ ($r \ge k$) and $S(n, k) = \sum_{r=0}^n \binom{n}{r} F_k(r)$, the adjacent-binomial identity $2(r+1) F_k(r+1) + (2r + 1 - k) F_k(r) = 2k F_{k-1}(r)$ sums against $\binom{n}{r}$ to $2(n+1) S(n+1, k) = (2n + 1 + k) S(n, k) + 2k S(n, k-1)$, which after rescaling by $2^{n-k} n!/k!$ matches the defining recurrence of $T(n, k)$. Part~(2) follows similarly by verifying the same recurrence from the Bessel and Laguerre contiguous relations.
+\end{proof}
+
+\section{Formal Verification in Lean 4.36.0}
+
+All theorems (93 public theorems across three modules) are independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Verified Lean~4.36.0 theorem map for Paper 10.}
+\label{tab:lean-p10}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Lean File & Main Verified Identifiers \\
+\midrule
+Theorem~\ref{thm:kharitonov} & \texttt{KharitonovRobustControl.lean} & \texttt{Kharitonov.kharitonov3}, \texttt{kharitonov4}, \texttt{schur\_iff\_jury2}, \texttt{schur\_iff\_jury3} \\
+Theorem~\ref{thm:foster} & \texttt{FosterNetworkSynthesis.lean} & \texttt{Foster.foster\_first}, \texttt{Impedance.rlc\_passive}, \texttt{biquad\_pr\_iff} \\
+Theorem~\ref{thm:a265649} & \texttt{PolyTriangleA265649.lean} & \texttt{PolyTriangleA265649.conjecture\_one}, \texttt{conjecture\_two} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{OEIS-A265649}
+OEIS Foundation Inc., \emph{Entry A265649}, \url{https://oeis.org/A265649}.
+\end{thebibliography}
+
+\end{document}

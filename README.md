@@ -6,11 +6,11 @@
 This repository contains human-readable mathematical papers (LaTeX sources and compiled PDFs in standard mathematics-department / AMS preprint style) paired with **independently kernel-verified Lean 4.36.0 formal proofs** resolving or advancing sixteen problems from the On-Line Encyclopedia of Integer Sequences (OEIS).
 
 Every Lean 4 proof in `lean_proofs/` has been compiled from scratch by the real Lean `4.36.0` kernel with:
-- **Exit code `0` and zero warnings** across all **185 `.lean` modules**,
+- **Exit code `0` and zero warnings** across all **188 `.lean` modules**,
 - **Zero `sorry`**, **zero custom `axiom`**, **zero `native_decide`**, **zero `unsafe`**,
 - `#print axioms` confirming that every verified theorem depends solely on Lean's standard logical foundation (`[propext, Classical.choice, Quot.sound]`, or pure computation with no axioms).
 
-> **中文简介**：本仓库收录了针对 17 个 OEIS 开放数论/组合猜想以及自动控制与电气工程理论定理的**原创数学证明与 Lean 4.36.0 形式化验证**（纯 `Std` 零 Mathlib 依赖），以及按数学系惯例撰写的 **9 篇 AMS 风格人类可读论文（`.tex` 源码 + 编译好的 `.pdf`）**。全部 185 个 `.lean` 模块均已通过 Lean 4.36.0 内核从零独立编译核验，零警告、零 `sorry`、零自定义公理、零 `native_decide`，仅依赖标准基础公理 `[propext, Classical.choice, Quot.sound]`。
+> **中文简介**：本仓库收录了针对 17 个 OEIS 开放数论/组合猜想以及自动控制与电气工程理论定理的**原创数学证明与 Lean 4.36.0 形式化验证**（纯 `Std` 零 Mathlib 依赖），以及按数学系惯例撰写的 **10 篇 AMS 风格人类可读论文（`.tex` 源码 + 编译好的 `.pdf`）**。全部 188 个 `.lean` 模块均已通过 Lean 4.36.0 内核从零独立编译核验，零警告、零 `sorry`、零自定义公理、零 `native_decide`，仅依赖标准基础公理 `[propext, Classical.choice, Quot.sound]`。
 
 ---
 
@@ -27,6 +27,7 @@ Every Lean 4 proof in `lean_proofs/` has been compiled from scratch by the real 
 | 7 | [`07_OEIS_A401614_Skyline_Visibility_Bounds.pdf`](papers/07_OEIS_A401614_Skyline_Visibility_Bounds.pdf) ([`.tex`](papers/07_OEIS_A401614_Skyline_Visibility_Bounds.tex)) | WG6180CHM4, WG6120NH5 | **A401614** (Nov 2026) | Upper-convex-hull structural lower bound $a(N) \ge 4N - 8 - 2\sqrt{4N+1}$ (exact integer quadratic form $(\max(0, 4N-8-a(N)))^2 \le 16N+4$) and conditional prefix-trimming monotonicity theorem $a(n+1) \ge a(n)+2$. |
 | 8 | [`08_OEIS_A124418_A299406_A182372_Partitions_and_Dirichlet_Series.pdf`](papers/08_OEIS_A124418_A299406_A182372_Partitions_and_Dirichlet_Series.pdf) ([`.tex`](papers/08_OEIS_A124418_A299406_A182372_Partitions_and_Dirichlet_Series.tex)) | WG6180BEVHR3, WG6120CHM4, WG6120NH5 | **A124418, A299406, A182372 / A227134 / A227135** | **Complete original resolutions of three long-standing open OEIS conjectures**: Paul D. Hanna's 2006 mixed-block set-partition formula (`A124418`); the Dirichlet-convolution / Liouville factorization $A299406(n) = \lambda(n)\cdot A210826(n)$; and Joerg Arndt's 2013 alternating two-sort partition vs. set-perimeter identity `A227134(n) + A227135(n) = A182372(n)` (plus exact corrected g.f. exponent). |
 | 9 | [`09_Control_and_Electrical_Engineering_Formally_Verified_Theory.pdf`](papers/09_Control_and_Electrical_Engineering_Formally_Verified_Theory.pdf) ([`.tex`](papers/09_Control_and_Electrical_Engineering_Formally_Verified_Theory.tex)) | WG6110CHS4, WG6180CHM4, WG6120NH5 | **Control & Electrical Engineering Theory** | Constructive rational proof of the Shorten–Narendra CQLF pencil criterion for $2\times 2$ switched linear systems + executable solver + convex-hull counterexample (`SwitchedCQLFControl.lean`); Tellegen orthogonality, Thomson minimum dissipation, DC existence/uniqueness, Rayleigh monotonicity, and sharp cyclic power-grid winding-number count $2\lfloor(N-1)/4\rfloor+1$ (`PowerGridCircuitTheory.lean`). |
+| 10 | [`10_Robust_Control_Foster_Synthesis_and_A265649.pdf`](papers/10_Robust_Control_Foster_Synthesis_and_A265649.pdf) ([`.tex`](papers/10_Robust_Control_Foster_Synthesis_and_A265649.tex)) | WG6180CHM4, WG6180BEVHR3, WG6120CHM4 | **Robust Control, Passive RLC Synthesis, & OEIS A265649** | Cubic/quartic Kharitonov robust stability & degree-2/3 Jury/Schur criteria (`KharitonovRobustControl.lean`); Foster's first theorem $\sum R_{\mathrm{eff}}(e)/R_e = |V|-1$, passive RLC closure, & exact biquadratic PR criterion (`FosterNetworkSynthesis.lean`); and full resolution of both open conjectures on OEIS A265649 (`PolyTriangleA265649.lean`). |
 
 ---
 
@@ -48,6 +49,9 @@ Every Lean 4 proof in `lean_proofs/` has been compiled from scratch by the real 
 | **Control Theory (Switched CQLF)** | `SwitchedCQLFControl.lean` | `SwitchedCQLF.shorten_narendra`, `solve_sound`, `convex_hull_counterexample` | Constructive rational Shorten–Narendra CQLF theorem & convex-hull counterexample |
 | **Electrical Engineering (Circuits & Grids)** | `PowerGridCircuitTheory.lean` | `tellegen`, `thomson_iff`, `dc_exists_iff`, `rayleigh_monotonicity`, `Ring.sharp_count` | Variational resistive network theory & sharp cyclic power-grid winding count |
 | **OEIS A265649** | `PolyTriangleA265649.lean` | `PolyTriangleA265649.conjecture_one`, `conjecture_two` | Full original solves of both open polynomial-triangle conjectures |
+| **Robust Control (Kharitonov & Jury)** | `KharitonovRobustControl.lean` | `Kharitonov.kharitonov3`, `kharitonov4`, `schur_iff_jury2`, `schur_iff_jury3` | Cubic/quartic Kharitonov theorem & degree-2/3 Jury/Schur equivalence |
+| **Network Synthesis (Foster & PR)** | `FosterNetworkSynthesis.lean` | `Foster.foster_first`, `Impedance.rlc_passive`, `biquad_pr_iff` | Foster's first theorem, passive RLC closure, & biquadratic PR criterion |
+| **OEIS A397445 (General Dyadic)** | `KrawtchoukFamily4A397445.lean` | `More.dyadic_valuation`, `sevenPowerValuation`, `sevenPowerNonzero` | General $m\cdot 2^h$ valuation theorem & complete $7\cdot 2^h$ ($h\ge 2$) family |
 | **OEIS A257885 / A257904** | `KimberlingPart1.lean` | `Kimberling.Part1`, `Kimberling.positiveCriterion` | Full Part 1 bijection + explicit linear bound; Part 2 criterion |
 | **OEIS A401895** | `RepdigitRevA401895.lean` | `Decimal.odd`, `Decimal.even`, `Decimal.stronger` | Odd-length elimination & mod-33 / mod-27 obstructions |
 | **OEIS A391251** | `SternSquareA391251.lean`, `SternPowerR6.lean` | `Stern.even`, `Stern.odd`, `Stern.mersenne`, `Stern.square`, `Stern.cubePalindrome`, `Stern.oddPowerBound` | Semiring identity, cube classification, & sharp $d > 2^{n-1}$ bound for odd powers |
@@ -69,7 +73,7 @@ python verify_all.py
 
 On machines with limited RAM, keep `--workers 2` (the default; the largest certificate file `DRoughR6_6.lean` and `DAssemblyR6.lean` are automatically compiled single-threaded). The script:
 1. Scans every `.lean` file in `lean_proofs/` to verify zero occurrences of `sorry`, `admit`, `axiom`, `native_decide`, `unsafe`, `implemented_by`, `extern`, or `partial`;
-2. Rebuilds all 185 `.lean` modules from scratch into `build/` in dependency order;
+2. Rebuilds all 188 `.lean` modules from scratch into `build/` in dependency order;
 3. Validates that every single compiler output line is strictly a `#print axioms` line using only `[propext, Classical.choice, Quot.sound]` (or no axioms at all).
 
 ---
@@ -77,4 +81,4 @@ On machines with limited RAM, keep `--workers 2` (the default; the largest certi
 ## Attribution & Transparency Note
 
 - **Novelty & Prior Literature**: Where a formally verified theorem reproduces a known published result (specifically `Go.A261491`, originally proved by N. Sieben, *European J. Combin.* **29** (2008), Thm. 5.3), the original source is explicitly credited in both this README and Paper 5.
-- **Lean vs. Paper Scope**: Every main theorem across all 9 papers (**185 / 185 Lean modules**) is 100% independently kernel-checked from scratch in Lean 4.36.0 (`Std` only, zero warnings, zero errors, standard axioms only). Exactly one supplemental analytic proposition—Proposition 4.1 of Paper 2 ($\lim_{k\to\infty} a(10^k-2)/9^k = 4/3$ and $a(n) = O(n^{\log_{10} 9})$ for A093811)—is presented as a paper-level analytic proof outside Lean, and is explicitly labeled as such in both Paper 2 and this README.
+- **Lean vs. Paper Scope**: Every main theorem across all 10 papers (**188 / 188 Lean modules**) is 100% independently kernel-checked from scratch in Lean 4.36.0 (`Std` only, zero warnings, zero errors, standard axioms only). Exactly one supplemental analytic proposition—Proposition 4.1 of Paper 2 ($\lim_{k\to\infty} a(10^k-2)/9^k = 4/3$ and $a(n) = O(n^{\log_{10} 9})$ for A093811)—is presented as a paper-level analytic proof outside Lean, and is explicitly labeled as such in both Paper 2 and this README.
