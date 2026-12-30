@@ -1,0 +1,240 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,hyperref}
+\usepackage[margin=1in]{geometry}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\DeclareMathOperator{\per}{per}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\sgn}{sgn}
+
+\title[Small-Gain, Passivity, Three-Phase Systems, and OEIS A397445]{Machine-Verified Finite-Horizon Small-Gain and Passivity Theory, Exact Three-Phase Power Transformations, and the Infinite Odd-Order Family of OEIS A397445}
+
+\author{WG6110CHS4}
+\author{WG6180BEVHR3}
+\author{WG6120NH5}
+
+\date{December 31, 2026}
+
+\begin{document}
+
+\begin{abstract}
+We present three self-contained, zero-Mathlib Lean~4.36.0 formalizations spanning nonlinear feedback control, three-phase electrical power engineering, and algebraic combinatorics, comprising $163$ public theorems (and $2$ algebraic structure instances) verified under Lean's standard axioms alone. First, in \texttt{SmallGainPassivityControl.lean} ($28$ theorems), we prove a sharp finite-horizon $\ell_2$ small-gain characterization over $\mathbb{Q}^n$, derive passivity feedback bounds alongside a constructive counterexample showing that one lossless and one output-strictly passive operator cannot guarantee unrestricted two-input finite gain, and establish both passivity and small-gain forms of the Lur'e sector transformation (the discrete-time Circle Criterion). Second, in \texttt{ThreePhasePowerTheory.lean} ($46$ theorems, $2$ instances), we construct the Eisenstein rational field $\mathbb{Q}(\omega)$ ($\omega^2+\omega+1=0$) and prove Fortescue's symmetrical components inversion, complete diagonalization of arbitrary $3\times 3$ circulant impedance matrices, exact balanced decoupling, Fortescue complex power invariance, and rational Clarke $\alpha\beta 0$ orthogonality and power invariance. Third, in \texttt{KrawtchoukOddFamilyA397445.lean} ($89$ theorems), we completely resolve the infinite odd-order family $n = 2^k+1$ ($k\ge 2$) of the Krawtchouk permanent sequence OEIS~\texttt{A397445}, proving that for $N=2^k$ and $Q=2^{\lfloor k/2\rfloor}$,
+\[
+\nu_2(a(N+1)) = \begin{cases}
+3N - 3Q - 1, & k \text{ even}, \\
+3N - 4Q, & k \text{ odd},
+\end{cases}
+\]
+and consequently $a(2^k+1)\neq 0$ for every $k\ge 2$.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+This paper documents Round~12 of our Lean~4.36.0 formalization program, uniting foundational theorems in automatic control theory and electrical power systems with a complete resolution of an infinite odd-order family of Krawtchouk permanents in OEIS~\texttt{A397445}. Every theorem stated below is machine-checked from scratch using only Lean~4.36.0 and its standard library \texttt{Std}, with zero Mathlib dependencies, zero \texttt{sorry}, zero custom axioms, and zero compiler warnings.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of Round~12 Lean~4.36.0 modules.}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Lean Module & Public Theorems & Instances & Warnings \\
+\midrule
+\texttt{SmallGainPassivityControl.lean} & $28$ & $0$ & $0$ \\
+\texttt{ThreePhasePowerTheory.lean} & $46$ & $2$ & $0$ \\
+\texttt{KrawtchoukOddFamilyA397445.lean} & $89$ & $0$ & $0$ \\
+\midrule
+Total & $163$ & $2$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Finite-Horizon Small-Gain, Passivity, and Lur'e Sector Theory}
+\label{sec:control}
+
+In \texttt{SmallGainPassivityControl.lean}, we model finite-horizon discrete-time signals as functions $x:\mathrm{Fin}\,n\to\mathbb{Q}$ ($n\ge 0$), equipped with the inner product $\langle x,y\rangle = \sum_{t=0}^{n-1} x_t y_t$ and signal energy $E(x) = \langle x,x\rangle$. All results hold for arbitrary nonlinear, time-varying operators $G,H:(\mathrm{Fin}\,n\to\mathbb{Q})\to(\mathrm{Fin}\,n\to\mathbb{Q})$ satisfying the stated energy or passivity inequalities.
+
+\subsection{Sharp $\ell_2$ Small-Gain Theorem}
+
+We say that $G$ has finite $\ell_2$-gain at most $g\ge 0$ if $E(Gu)\le g^2 E(u)$ for all signals $u$. Consider the negative feedback interconnection
+\begin{equation}\label{eq:feedback}
+x = r - H y, \qquad y = s + G x.
+\end{equation}
+To avoid irrational square roots in $\mathbb{Q}$, we encode the bound $X \le (\sqrt{A}+\sqrt{B})^2$ (for $A,B\ge 0$) via the exact rational equivalence
+\[
+X \le A+B \quad \text{or} \quad (X-A-B)^2 \le 4AB,
+\]
+which we prove in \texttt{bound\_iff\_weighted} is equivalent to $uv X \le (u+v)(vA+uB)$ for all rational $u,v>0$.
+
+\begin{theorem}[Sharp Finite-Horizon Small-Gain Theorem; \texttt{small\_gain}, \texttt{universal\_gain\_iff}]
+Suppose $G$ and $H$ have $\ell_2$-gains $g,h\ge 0$ with loop gain $p = gh < 1$, and set $D = (1-p)^2$. For every solution $(x,y)$ of \eqref{eq:feedback},
+\[
+D E(x) \le \bigl(\sqrt{E(r)} + h\sqrt{E(s)}\bigr)^2, \qquad
+D E(y) \le \bigl(\sqrt{E(s)} + g\sqrt{E(r)}\bigr)^2.
+\]
+Moreover, a rational constant $K$ satisfies $E(x)+E(y)\le K(E(r)+E(s))$ universally across all horizons $n\ge 1$ and all gain-bounded operators $(G,H)$ if and only if
+\[
+a \coloneqq KD - 1 - g^2 \ge 0, \qquad
+b \coloneqq KD - 1 - h^2 \ge 0, \qquad
+ab \ge (g+h)^2.
+\]
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For $p>0$ and arbitrary $u,v>0$, set $a=u(1-p)$, $b=v(1-p)$, and $c=(u+v)p$. Applying the weighted Cauchy--Schwarz/triangle inequality to $E(x)=E(r-Hy)$ with weights $(a,b+c)$ and to $h^2 E(y)=h^2 E(s+Gx)$ with weights $(b,c)$, then taking the linear combination with multipliers $bc$ and $(u+v)a$, eliminates $E(y)$ identically. Cancelling the positive factor $(b+c)c(1-p)$ yields $uv D E(x)\le (u+v)(v E(r)+u h^2 E(s))$, and symmetry yields the $E(y)$ bound. For the necessity of the universal gain characterization, take $n=1$, $G=gI$, $H=-hI$, $r=(1-p)t$, and $s=(1-p)u$; then $x=t+hu$ and $y=u+gt$, forcing $at^2+bu^2\ge 2(g+h)tu$ for all $t,u\in\mathbb{Q}$.
+\end{proof}
+
+\subsection{Passivity Feedback and a Sharp Counterexample}
+
+An operator $G$ is \emph{passive} if $\langle x,Gx\rangle \ge 0$ for all $x$, and \emph{output-strictly passive} with excess $\delta>0$ if $\langle y,Hy\rangle \ge \delta E(Hy)$ for all $y$.
+
+\begin{theorem}[Passivity Feedback and Two-Strict Gain; \texttt{passivity\_feedback}, \texttt{two\_strict\_gain}]
+Under \eqref{eq:feedback}, if $G$ is passive and $H$ is output-strictly passive with $\delta>0$, then
+\[
+\delta E(Hy) \le \langle r,Gx\rangle + \langle s,Hy\rangle.
+\]
+In particular, when $r=0$ we obtain the sharp bound $\delta^2 E(x) = \delta^2 E(Hy) \le E(s)$. If both $G$ and $H$ are output-strictly passive with excess $\delta>0$, then
+\[
+\delta^2\bigl(E(Gx) + E(Hy)\bigr) \le E(r) + E(s).
+\]
+\end{theorem}
+
+\begin{proposition}[Unbounded Two-Input Gain with One-Sided Strict Passivity; \texttt{example\_well\_posed}, \texttt{passivity\_unbounded}]
+On horizon $n=2$, let $G(x_0,x_1) = x_0(-x_1,x_0)$ (which is lossless: $\langle x,Gx\rangle = 0$) and $H(y_0,y_1) = (0,y_1)$ (output-strictly passive with $\delta=1$). Then \eqref{eq:feedback} has a unique solution for every $(r,s)\in\mathbb{Q}^2\times\mathbb{Q}^2$, namely $x=(r_0,r_1-s_1-r_0^2)$ and $y=s+Gx$. For $r=(t,0)$ and $s=(0,0)$, we have $E(r)+E(s)=t^2$ while $E(Hy)=t^4$, so no finite two-input $\ell_2$-gain bound exists.
+\end{proposition}
+
+\subsection{Lur'e Sector Transformations (Circle Criterion)}
+
+Let $\alpha < \beta$ in $\mathbb{Q}$, with center $c=(\alpha+\beta)/2$ and half-width $\rho=(\beta-\alpha)/2>0$. A memoryless nonlinearity $\phi:\mathbb{Q}\to\mathbb{Q}$ lies in the sector $[\alpha,\beta]$ if $(\phi(t)-\alpha t)(\beta t-\phi(t))\ge 0$ for all $t\in\mathbb{Q}$.
+
+\begin{theorem}[Sector Equivalences and Lur'e Feedback; \texttt{circle\_passivity}, \texttt{circle\_small\_gain}]
+A nonlinearity $\phi$ lies in $[\alpha,\beta]$ if and only if $\phi-\alpha I$ is output-strictly passive with excess $1/(\beta-\alpha)$, and if and only if $\chi \coloneqq (\phi-cI)/\rho$ has $\ell_2$-gain at most $1$. Consequently, for the Lur'e loop $y = G(d-\phi(y))$:
+\begin{enumerate}
+\item If the loop-transformed operator $H$ satisfying $y=Gu \iff y=H(u+\alpha y)$ is output-strictly passive with excess $\delta>0$, then $\delta^2 E(y) \le E(d)$.
+\item If the loop-transformed operator $H$ satisfying $y=Gu \iff y=H((u+cy)/\rho)$ has $\ell_2$-gain $g<1$, then $\rho^2(1-g)^2 E(y) \le g^2 E(d)$.
+\end{enumerate}
+\end{theorem}
+
+\section{Exact Three-Phase Power Transformations}
+\label{sec:threephase}
+
+In \texttt{ThreePhasePowerTheory.lean}, we formalize symmetrical components (Fortescue's theorem) and the Clarke $\alpha\beta 0$ transformation over exact rational arithmetic without floating-point approximation.
+
+\subsection{The Eisenstein Rational Field $\mathbb{Q}(\omega)$}
+
+We represent elements of $\mathbb{Q}(\omega)$ as pairs $(a,b)\in\mathbb{Q}^2$ denoting $z = a + b\omega$, where $\omega^2 + \omega + 1 = 0$. Multiplication is given by
+\[
+(a,b)(c,d) = (ac - bd,\; ad + bc - bd),
+\]
+conjugation by $\overline{(a,b)} = (a-b,-b)$, and the multiplicative norm by $N(z) = z\bar{z} = a^2 - ab + b^2$. Since $2N(z) = a^2 + b^2 + (a-b)^2$, we have $N(z)=0 \iff z=0$, yielding $z^{-1} = \bar{z}/N(z)$ for all $z\neq 0$. The Lean instances \texttt{E.eisensteinRing} and \texttt{E.eisensteinField} verify all commutative ring and field axioms, together with $\omega^3=1$ and $\omega\neq 1$.
+
+\subsection{Fortescue's Symmetrical Components Theorem}
+
+Let the Fortescue synthesis matrix $T\in \mathbb{Q}(\omega)^{3\times 3}$ have columns $(1,1,1)^\top$, $(1,\omega^2,\omega)^\top$, and $(1,\omega,\omega^2)^\top$ (corresponding to zero-, positive-, and negative-sequence components).
+
+\begin{theorem}[Fortescue Decoupling and Power Invariance; \texttt{fortescue\_inverse}, \texttt{circulant\_diagonal}, \texttt{balanced\_decoupling}, \texttt{fortescue\_power}]
+The matrix $T$ satisfies $T^* T = T T^* = 3I$, so $T^{-1} = \frac{1}{3}T^*$. For any $3\times 3$ circulant impedance matrix $Z$ with first row $(s,m,n)$,
+\[
+T^{-1} Z T = \diag(s+m+n,\; s+\omega^2 m+\omega n,\; s+\omega m+\omega^2 n).
+\]
+In particular, for a balanced three-phase network ($m=n$), the sequences completely decouple into
+\[
+T^{-1} Z T = \diag(s+2m,\; s-m,\; s-m).
+\]
+Moreover, for arbitrary (possibly unbalanced) three-phase voltage and current phasors $V = T V_{\mathrm{seq}}$ and $I = T I_{\mathrm{seq}}$, complex power is invariant up to the factor $3$:
+\[
+V^* I = 3\bigl(\bar{V}_0 I_0 + \bar{V}_+ I_+ + \bar{V}_- I_-\bigr).
+\]
+\end{theorem}
+
+\subsection{Rational Clarke $\alpha\beta 0$ Transformation}
+
+For real (rational) three-phase instantaneous quantities $x=(a,b,c)^\top\in\mathbb{Q}^3$, define the rational Clarke map
+\[
+Cx = \begin{pmatrix} \alpha \\ \beta \\ x_0 \end{pmatrix}
+= \frac{1}{3}\begin{pmatrix} 2a-b-c \\ b-c \\ a+b+c \end{pmatrix},
+\]
+where the standard amplitude-invariant $\beta$-coordinate is $\sqrt{3}\,\beta$.
+
+\begin{theorem}[Clarke Orthogonality, Power Invariance, and Fortescue Bridge; \texttt{clarke\_orthogonal}, \texttt{clarke\_inverse}, \texttt{clarke\_power}, \texttt{clarke\_fortescue}]
+With $W = \diag(3/2,\, 9/2,\, 3)$, we have $C C^\top = \diag(2/3,\, 2/9,\, 1/3)$ and $C^{-1} = C^\top W$. Consequently, instantaneous three-phase power satisfies
+\[
+v^\top i = (Cv)^\top W (Ci) = \frac{3}{2}v_\alpha i_\alpha + \frac{9}{2}v_\beta i_\beta + 3 v_0 i_0.
+\]
+Furthermore, the Fortescue sequence vector of any rational triple $x\in\mathbb{Q}^3$ is $(x_0, u, \bar{u})$ where $u = \frac{\alpha+\beta}{2} + \beta\omega \in \mathbb{Q}(\omega)$.
+\end{theorem}
+
+\section{Exact Dyadic Valuation of the Infinite Odd Family of OEIS A397445}
+\label{sec:a397445}
+
+The sequence OEIS~\texttt{A397445} is defined by $a(n) = \per(K_{n-1})$, where $K_N$ is the $(N+1)\times(N+1)$ Krawtchouk matrix with entries
+\[
+K_N(i,j) = [x^i]\,(1-x)^j (1+x)^{N-j} = \sum_{r=0}^{i} (-2)^r \binom{j}{r}\binom{N-r}{i-r}, \qquad 0\le i,j\le N.
+\]
+In earlier rounds we established that $a(n)=0$ for all even $n$ and proved exact $2$-adic valuation formulas for $n=2^k$, $3\cdot 2^h$, $5\cdot 2^h$, $7\cdot 2^h$, $(2^a+1)2^h$, and isolated odd orders $n=5,9,17$. In \texttt{KrawtchoukOddFamilyA397445.lean} ($89$ public theorems), we resolve the entire infinite odd-order family $n = 2^k+1$ for all $k\ge 2$.
+
+\begin{theorem}[Exact Valuation and Nonvanishing for $n=2^k+1$; \texttt{odd\_family}, \texttt{odd\_family\_nonzero}, \texttt{odd\_family\_direct}]
+\label{thm:a397445-odd}
+For every integer $k\ge 2$, let $N = 2^k$ and $Q = 2^{\lfloor k/2\rfloor}$. Then
+\[
+\nu_2\bigl(a(N+1)\bigr) = \begin{cases}
+3N - 3Q - 1, & k \text{ even}, \\
+3N - 4Q, & k \text{ odd}.
+\end{cases}
+\]
+In particular, $a(2^k+1)\neq 0$ for every $k\ge 2$.
+\end{theorem}
+
+\begin{corollary}[Concrete High-Order Valuations]
+Applying Theorem~\ref{thm:a397445-odd} directly without permutation enumeration yields
+\[
+\nu_2(a(33)) = 80, \qquad \nu_2(a(65)) = 167, \qquad \nu_2(a(129)) = 352, \qquad \nu_2(a(1025)) = 2975.
+\]
+\end{corollary}
+
+\subsection{Architecture of the Formal Proof}
+
+The base cases $k=2,3$ ($n=5,9$) are imported from \texttt{KrawtchoukOddA397445.lean}. For $k\ge 4$, write $a=\lfloor k/2\rfloor \ge 2$, $b=k\bmod 2 \in\{0,1\}$, $A=N/2$, $L=N/Q=2^{a+b}$, and $H=N-(a+1)L$. The proof proceeds in five verified stages:
+
+\begin{enumerate}
+\item \textbf{Denominator-free integer kernel (\texttt{kernel\_exists}):} Define $B_r(i)=\binom{i-1}{r}$ with $B_r(0)=(-1)^r$. Since $\binom{N-1}{r}$ is odd for $0\le r<N$, there exist an odd integer $D$ and integers $c_r$ such that $c_r(r+1)\binom{N-1}{r} = -D(-2)^r$. Setting $C = D 2^{k-1}$ and $V(i,j)=\sum_{r<N} c_r B_r(i)B_r(j)$ gives the entrywise integer identity
+\[
+C K_N(i,j) = \binom{N}{i} M(i,j), \qquad M(i,j) = C + ij V(i,j).
+\]
+This eliminates all odd denominators from the permanent expansion while exposing the dyadic variation structure of $V$ on odd and even indices.
+
+\item \textbf{Even-index expansion (\texttt{side\_expansion}):} Partition the positive even indices into high labels $\{Q,2Q,\dots,LQ\}$ and low labels (whose product has $2$-adic valuation $H$). Expanding the constant-part selections on each side before counting matches isolates a single leading term at $m=Q$ (and, when $b=1$, a second leading term at $m=L=2Q$), each of weight exponent $H+a(L-m)$, while all other terms gain extra powers of $2$ via the elementary symmetric polynomial gain $g(t)=\min(a-1,\max(0,a+b-1-\nu_2(t)))$.
+
+\item \textbf{Labeled-slot integer identity (\texttt{layer\_eq}, \texttt{outer}):} Counting permutations of positions (so repeated vector labels remain distinct) and labeling the $s$ odd-odd matches yields the exact integer identity
+\[
+i! j! s!\, U = w w' (q+1)!\, C^{q+1}\, 2^\ell\, M_{\mathrm{mid}},
+\]
+where $q=m+i=m'+j$ is the number of positive constant matches, $\ell$ is the number of even-even matches, and $i+j+s=q+\ell$.
+
+\item \textbf{Dyadic moment congruence and separation (\texttt{mLead}, \texttt{mid\_dvd}, \texttt{sep}):} Inclusion--exclusion on the $A$ odd columns yields the dyadic moment congruence
+\[
+P \equiv (-1)^{A-1}(A-1)!\sum_{u=0}^{A-1}\prod_{j} f_j(u) \pmod{2^A},
+\]
+supplying $2^{A-1}$ on each odd side, while pairing columns of the rank-$\le 1\pmod 2$ even-even matrix supplies $2^{\lfloor \ell/2\rfloor}$ (plus an extra factor of $2$ in the single-pair case $\ell=1$). Letting $S=3N-(3+b)Q-1+(k-2)$ and $T=S+b$, binary popcount arithmetic (\texttt{num\_gap}, \texttt{sep}) proves that every layer with $(q,i,j,\ell)\notin\{(Q,0,0,0),(L,0,0,0)\}$ is divisible by $2^{T+1}$.
+
+\item \textbf{Endpoint cancellation and unscaling (\texttt{endpoints}, \texttt{finish}):} Each surviving index $q\in\{Q,L\}$ contributes $2^S D(q+1) z_q^2$ with $z_q$ odd. For $b=0$ there is one term (valuation $S=T$); for $b=1$ the two terms at $q=Q,2Q$ satisfy $q+1\equiv z_q^2\equiv 1\pmod 4$, so their sum gains exactly one power of $2$ (valuation $S+1=T$). Finally, since $\nu_2(\prod_{i=0}^N\binom{N}{i}) = (k-1)N+1$ (\texttt{binoms\_exact}) and scaling multiplies the permanent by $C^{N+1}$, we obtain
+\[
+\nu_2(\per K_N) = T + (k-1)N + 1 - (k-1)(N+1) = T - (k-2),
+\]
+which equals $3N-3Q-1$ for $k$ even and $3N-4Q$ for $k$ odd.
+\end{enumerate}
+
+\section{Verification}
+
+All three Lean~4.36.0 modules were independently compiled from scratch with \texttt{lean.exe -j1 -s65536} against Lean's standard library \texttt{Std} only, producing exit code~$0$ and $0$ warnings across all $163$ public theorems and $2$ instances. Every theorem was audited with \texttt{\#print axioms}, confirming dependence solely on \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, with zero occurrences of \texttt{sorry}, \texttt{admit}, custom \texttt{axiom}, \texttt{native\_decide}, or \texttt{unsafe}.
+
+\end{document}

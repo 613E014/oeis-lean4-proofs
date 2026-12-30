@@ -6,11 +6,11 @@
 This repository contains human-readable mathematical papers (LaTeX sources and compiled PDFs in standard mathematics-department / AMS preprint style) paired with **independently kernel-verified Lean 4.36.0 formal proofs** resolving or advancing sixteen problems from the On-Line Encyclopedia of Integer Sequences (OEIS).
 
 Every Lean 4 proof in `lean_proofs/` has been compiled from scratch by the real Lean `4.36.0` kernel with:
-- **Exit code `0` and zero warnings** across all **191 `.lean` modules**,
+- **Exit code `0` and zero warnings** across all **194 `.lean` modules**,
 - **Zero `sorry`**, **zero custom `axiom`**, **zero `native_decide`**, **zero `unsafe`**,
 - `#print axioms` confirming that every verified theorem depends solely on Lean's standard logical foundation (`[propext, Classical.choice, Quot.sound]`, or pure computation with no axioms).
 
-> **中文简介**：本仓库收录了针对 17 个 OEIS 开放数论/组合猜想以及自动控制与电气工程理论定理的**原创数学证明与 Lean 4.36.0 形式化验证**（纯 `Std` 零 Mathlib 依赖），以及按数学系惯例撰写的 **11 篇 AMS 风格人类可读论文（`.tex` 源码 + 编译好的 `.pdf`）**。全部 191 个 `.lean` 模块均已通过 Lean 4.36.0 内核从零独立编译核验，零警告、零 `sorry`、零自定义公理、零 `native_decide`，仅依赖标准基础公理 `[propext, Classical.choice, Quot.sound]`。
+> **中文简介**：本仓库收录了针对 17 个 OEIS 开放数论/组合猜想以及自动控制与电气工程理论定理的**原创数学证明与 Lean 4.36.0 形式化验证**（纯 `Std` 零 Mathlib 依赖），以及按数学系惯例撰写的 **12 篇 AMS 风格人类可读论文（`.tex` 源码 + 编译好的 `.pdf`）**。全部 194 个 `.lean` 模块均已通过 Lean 4.36.0 内核从零独立编译核验，零警告、零 `sorry`、零自定义公理、零 `native_decide`，仅依赖标准基础公理 `[propext, Classical.choice, Quot.sound]`。
 
 ---
 
@@ -29,6 +29,7 @@ Every Lean 4 proof in `lean_proofs/` has been compiled from scratch by the real 
 | 9 | [`09_Control_and_Electrical_Engineering_Formally_Verified_Theory.pdf`](papers/09_Control_and_Electrical_Engineering_Formally_Verified_Theory.pdf) ([`.tex`](papers/09_Control_and_Electrical_Engineering_Formally_Verified_Theory.tex)) | WG6110CHS4, WG6180CHM4, WG6120NH5 | **Control & Electrical Engineering Theory** | Constructive rational proof of the Shorten–Narendra CQLF pencil criterion for $2\times 2$ switched linear systems + executable solver + convex-hull counterexample (`SwitchedCQLFControl.lean`); Tellegen orthogonality, Thomson minimum dissipation, DC existence/uniqueness, Rayleigh monotonicity, and sharp cyclic power-grid winding-number count $2\lfloor(N-1)/4\rfloor+1$ (`PowerGridCircuitTheory.lean`). |
 | 10 | [`10_Robust_Control_Foster_Synthesis_and_A265649.pdf`](papers/10_Robust_Control_Foster_Synthesis_and_A265649.pdf) ([`.tex`](papers/10_Robust_Control_Foster_Synthesis_and_A265649.tex)) | WG6180CHM4, WG6180BEVHR3, WG6120CHM4 | **Robust Control, Passive RLC Synthesis, & OEIS A265649** | Cubic/quartic Kharitonov robust stability & degree-2/3 Jury/Schur criteria (`KharitonovRobustControl.lean`); Foster's first theorem $\sum R_{\mathrm{eff}}(e)/R_e = |V|-1$, passive RLC closure, & exact biquadratic PR criterion (`FosterNetworkSynthesis.lean`); and full resolution of both open conjectures on OEIS A265649 (`PolyTriangleA265649.lean`). |
 | 11 | [`11_LQR_Riccati_Power_Converters_and_A397445_Odd.pdf`](papers/11_LQR_Riccati_Power_Converters_and_A397445_Odd.pdf) ([`.tex`](papers/11_LQR_Riccati_Power_Converters_and_A397445_Odd.tex)) | WG6110CHS4, WG6180CHM4, WG6120NH5 | **LQR/Riccati Control, DC-DC Power Converters, & A397445 Odd** | $2\times 2$ DARE/LQR Bellman optimality, closed-loop stability, & Kalman/Ackermann pole placement (`RiccatiControlTheory.lean`); Buck/Boost/Buck-Boost CCM balance, $K_{\mathrm{crit}}(D)$ (sharp $4/27$ Boost max), & RHP-zero obstruction (`PowerConverterTheory.lean`); and exact $v_2(a(5))=5, v_2(a(9))=16, v_2(a(17))=35$ (`KrawtchoukOddA397445.lean`). |
+| 12 | [`12_SmallGain_Passivity_ThreePhase_and_A397445_Odd_Family.pdf`](papers/12_SmallGain_Passivity_ThreePhase_and_A397445_Odd_Family.pdf) ([`.tex`](papers/12_SmallGain_Passivity_ThreePhase_and_A397445_Odd_Family.tex)) | WG6110CHS4, WG6180BEVHR3, WG6120NH5 | **Small-Gain/Passivity Control, Three-Phase Power, & A397445 Odd Family** | Sharp finite-horizon $\ell_2$ Small-Gain, Passivity feedback + counterexample, & Lur'e Circle Criterion (`SmallGainPassivityControl.lean`); Eisenstein field $\mathbb{Q}(\omega)$, Fortescue symmetrical components decoupling & power invariance, & rational Clarke $\alpha\beta 0$ (`ThreePhasePowerTheory.lean`); and **full Lean 4 resolution of the infinite odd-order family $n=2^k+1$ ($k\ge 2$) of OEIS A397445** (`KrawtchoukOddFamilyA397445.lean`). |
 
 ---
 
@@ -55,7 +56,9 @@ Every Lean 4 proof in `lean_proofs/` has been compiled from scratch by the real 
 | **OEIS A397445 (General Dyadic)** | `KrawtchoukFamily4A397445.lean` | `More.dyadic_valuation`, `sevenPowerValuation`, `sevenPowerNonzero` | General $m\cdot 2^h$ valuation theorem & complete $7\cdot 2^h$ ($h\ge 2$) family |
 | **Modern Control (LQR / Riccati)** | `RiccatiControlTheory.lean` | 29 audited theorems (DARE Bellman optimality, Lyapunov stability, Ackermann) | Complete $2\times 2$ LQR & Kalman pole-placement theory |
 | **Power Electronics (DC-DC)** | `PowerConverterTheory.lean` | 37 audited theorems (CCM balance, $K_{\mathrm{crit}}(D)$, $4/27$ Boost max, RHP zero) | Buck, Boost, and Buck-Boost converter theory |
-| **OEIS A397445 (Odd Orders)** | `KrawtchoukOddA397445.lean` | 28 audited theorems ($v_2(a(5))=5, v_2(a(9))=16, v_2(a(17))=35$, bounds) | Exact odd-order valuations & general divisibility bounds |
+| **OEIS A397445 (Odd Orders)** | `KrawtchoukOddA397445.lean`, `KrawtchoukOddFamilyA397445.lean` | 117 audited theorems (`odd_family`, `odd_family_nonzero`, `odd_family_direct`, `valuation33`) | **Full infinite odd-order family $n=2^k+1$ ($k\ge 2$)**: $\nu_2(a(2^k+1))=3\cdot 2^k-3Q-1$ ($k$ even) / $3\cdot 2^k-4Q$ ($k$ odd) |
+| **Nonlinear Control (Small-Gain & Passivity)** | `SmallGainPassivityControl.lean` | 28 audited theorems (`small_gain`, `universal_gain_iff`, `passivity_unbounded`, `circle_passivity`, `circle_small_gain`) | Sharp $\ell_2$ small-gain, passivity feedback + counterexample, & Lur'e Circle Criterion |
+| **Power Systems (Three-Phase)** | `ThreePhasePowerTheory.lean` | 46 audited theorems + 2 instances (`fortescue_inverse`, `balanced_decoupling`, `fortescue_power`, `clarke_power`, `clarke_fortescue`) | Eisenstein $\mathbb{Q}(\omega)$, Fortescue symmetrical components, & rational Clarke $\alpha\beta 0$ |
 | **OEIS A257885 / A257904** | `KimberlingPart1.lean` | `Kimberling.Part1`, `Kimberling.positiveCriterion` | Full Part 1 bijection + explicit linear bound; Part 2 criterion |
 | **OEIS A401895** | `RepdigitRevA401895.lean` | `Decimal.odd`, `Decimal.even`, `Decimal.stronger` | Odd-length elimination & mod-33 / mod-27 obstructions |
 | **OEIS A391251** | `SternSquareA391251.lean`, `SternPowerR6.lean` | `Stern.even`, `Stern.odd`, `Stern.mersenne`, `Stern.square`, `Stern.cubePalindrome`, `Stern.oddPowerBound` | Semiring identity, cube classification, & sharp $d > 2^{n-1}$ bound for odd powers |
@@ -77,7 +80,7 @@ python verify_all.py
 
 On machines with limited RAM, keep `--workers 2` (the default; the largest certificate file `DRoughR6_6.lean` and `DAssemblyR6.lean` are automatically compiled single-threaded). The script:
 1. Scans every `.lean` file in `lean_proofs/` to verify zero occurrences of `sorry`, `admit`, `axiom`, `native_decide`, `unsafe`, `implemented_by`, `extern`, or `partial`;
-2. Rebuilds all 191 `.lean` modules from scratch into `build/` in dependency order;
+2. Rebuilds all 194 `.lean` modules from scratch into `build/` in dependency order;
 3. Validates that every single compiler output line is strictly a `#print axioms` line using only `[propext, Classical.choice, Quot.sound]` (or no axioms at all).
 
 ---
@@ -85,4 +88,4 @@ On machines with limited RAM, keep `--workers 2` (the default; the largest certi
 ## Attribution & Transparency Note
 
 - **Novelty & Prior Literature**: Where a formally verified theorem reproduces a known published result (specifically `Go.A261491`, originally proved by N. Sieben, *European J. Combin.* **29** (2008), Thm. 5.3), the original source is explicitly credited in both this README and Paper 5.
-- **Lean vs. Paper Scope**: Every main theorem across all 11 papers (**191 / 191 Lean modules**) is 100% independently kernel-checked from scratch in Lean 4.36.0 (`Std` only, zero warnings, zero errors, standard axioms only). Two supplemental analytic results—Proposition 4.1 of Paper 2 ($\lim_{k\to\infty} a(10^k-2)/9^k = 4/3$ for A093811) and the general infinite odd-order $2^k + 1$ formula in Section 3 of Paper 11—are explicitly labeled as paper-level proofs outside Lean.
+- **Lean vs. Paper Scope**: Every main theorem across all 12 papers (**194 / 194 Lean modules**) is 100% independently kernel-checked from scratch in Lean 4.36.0 (`Std` only, zero warnings, zero errors, standard axioms only). One supplemental analytic result—Proposition 4.1 of Paper 2 ($\lim_{k\to\infty} a(10^k-2)/9^k = 4/3$ for A093811)—is explicitly labeled as a paper-level proof outside Lean (the general infinite odd-order $2^k + 1$ formula from Paper 11 is now 100% Lean-verified in Paper 12).
