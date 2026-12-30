@@ -1,0 +1,266 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{hmargin=1.05in,vmargin=0.92in}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+
+\title[Two Formally Verified Generating-Function Conjectures]{Complete Proofs and Lean~4 Formalizations of Two Open\\
+Generating-Function Conjectures (OEIS A198631 and A323689)}
+
+\author{WG6110CHS4}
+\author{WG6180BEVHR3}
+\author{WG6120CHM4}
+
+\date{December 30, 2026}
+
+\subjclass[2020]{Primary 05A15, 11B73; Secondary 11B68, 03B35}
+\keywords{Type-$B$ Stirling numbers, Euler numbers, Delannoy numbers, Gaussian generating functions, OEIS A198631, OEIS A323689, Lean 4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+We resolve completely two open generating-function conjectures from the On-Line Encyclopedia of Integer Sequences, with full machine-checked formalizations in Lean~4.36.0 (\texttt{Std} only, zero Mathlib).
+
+First, we prove Werner Schulte's February~2024 conjecture on OEIS A198631: for every $n \ge 0$, the exponential generating coefficients $r(n) = n!\,[x^n]\,\frac{2}{1 + e^{-x}}$ satisfy
+\[
+  r(n) = \sum_{k=0}^n T(n, k)\,\frac{(-1)^k (2k-1)!!}{k+1},
+\]
+where $T(n, k)$ is the triangle of type-$B$ Stirling numbers of the second kind (OEIS A039755). The proof is purely algebraic, acting on the type-$B$ falling-factorial basis $Q_k(X) = \prod_{j=0}^{k-1}(X - 2j - 1)$ with the linear functional $L(X^n) = r(n)$ characterized by $L(f(X)) + L(f(X-1)) = 2f(0)$.
+
+Second, we prove both directions of Paul D.\ Hanna's February~2019 conjecture on OEIS A323689: setting $a(0) = 1$ and $a(N) = [x^N]\sum_{m \ge 1} (x^m + i)^m/(1 + i x^m)^{m+1}$ for $N \ge 1$, every coefficient $a(N)$ is a real integer, and $a(N)$ is odd if and only if $N = k^2$ is a perfect square. Identifying the individual series coefficients with signed Delannoy numbers $i^{m-r} D(m, r)$ yields $a(N) = \sum_{mr = N} i^{m-r} D(m, r)$, from which reality, integrality, the square-parity criterion, $a(4n+2) = 0$, $a(4n+1) > 0$, $a(4n+3) < 0$, and the prime formula $a(p) = (-1)^{(p-1)/2} 2(2p+1)$ all follow directly.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Generating functions in enumerative combinatorics frequently give rise to striking arithmetic or closed-form identities whose coefficients are easily verified numerically yet remain unproved in the OEIS database. In this paper we give self-contained, purely algebraic proofs of two such open conjectures:
+\begin{enumerate}
+  \item \textbf{OEIS A198631 / A039755} (Werner Schulte, Feb.~2024~\cite{OEIS-A198631}): a closed-form expansion of the exponential generating coefficients of $\frac{2}{1 + e^{-x}}$ in terms of type-$B$ Stirling numbers of the second kind $T(n, k)$ and double factorials $(2k-1)!!$.
+  \item \textbf{OEIS A323689} (Paul D.\ Hanna, Feb.~2019~\cite{OEIS-A323689}): reality, integrality, exact parity ($a(N)$ odd $\iff N = k^2$), vanishing on $4n + 2$, strict sign alternation on odd indices, and prime evaluation for the Gaussian-integer series $\sum_{m \ge 1} (x^m + i)^m/(1 + i x^m)^{m+1}$.
+\end{enumerate}
+Every theorem in Sections~2 and~3 has been independently kernel-verified in Lean~4.36.0 (\texttt{Std} only, zero Mathlib, zero \texttt{sorry}, zero custom axioms, zero \texttt{native\_decide}).
+
+\section{Werner Schulte's Type-$B$ Stirling Identity (OEIS A198631)}
+
+\subsection{Definitions and finite-difference characterization}
+
+Let $T(n, k)$ ($n, k \ge 0$) be the triangle of type-$B$ Stirling numbers of the second kind (OEIS A039755~\cite{OEIS-A039755}), defined recursively by $T(0, 0) = 1$, $T(0, k) = 0$ for $k > 0$, and
+\begin{equation}\label{eq:typeB-rec}
+  T(n+1, k) = T(n, k-1) + (2k + 1)\, T(n, k) \qquad (n \ge 0),
+\end{equation}
+with $T(n, -1) = 0$. Write $(2k - 1)!!$ for the odd double factorial (OEIS A001147), with $(-1)!! = 1$ and $(2k+1)!! = (2k+1)(2k-1)!!$.
+
+For $n \ge 0$, define the rational sequence $r(n) \in \Q$ as the exponential generating coefficients
+\[
+  \sum_{n=0}^{\infty} r(n) \frac{x^n}{n!} = \frac{2}{1 + e^{-x}}.
+\]
+Multiplying both sides by $1 + e^{-x} = 2 + \sum_{m=1}^{\infty} (-1)^m \frac{x^m}{m!}$ and extracting the coefficient of $x^n/n!$ shows that $(r(n))_{n \ge 0}$ is uniquely determined over $\Q$ by the triangular recurrence
+\begin{equation}\label{eq:r-rec}
+  r(0) = 1, \qquad 2r(n) + \sum_{j=0}^{n-1} (-1)^{n-j} \binom{n}{j} r(j) = 0 \qquad (n \ge 1).
+\end{equation}
+Its initial values are $1, \frac{1}{2}, 0, -\frac{1}{4}, 0, \frac{1}{2}, 0, -\frac{17}{8}, \dots$, whose numerators form OEIS A198631.
+
+\subsection{Linear-functional proof of Schulte's conjecture}
+
+Define the $\Q$-linear functional $L : \Q[X] \to \Q$ on the polynomial ring $\Q[X]$ by $L(X^n) = r(n)$ for every $n \ge 0$.
+
+\begin{lemma}[Translation Identity]\label{lem:L-trans}
+For every polynomial $f \in \Q[X]$,
+\begin{equation}\label{eq:L-trans}
+  L\bigl(f(X)\bigr) + L\bigl(f(X - 1)\bigr) = 2 f(0).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+By linearity it suffices to verify~\eqref{eq:L-trans} on the monomial basis $f(X) = X^n$. For $n = 0$, $L(1) + L(1) = 2r(0) = 2 = 2 \cdot 1$. For $n \ge 1$, expanding $(X - 1)^n = \sum_{j=0}^n (-1)^{n-j}\binom{n}{j} X^j$ yields
+\[
+  L(X^n) + L\bigl((X - 1)^n\bigr) = r(n) + \sum_{j=0}^n (-1)^{n-j}\binom{n}{j} r(j) = 2r(n) + \sum_{j=0}^{n-1} (-1)^{n-j}\binom{n}{j} r(j) = 0 = 2 \cdot 0^n,
+\]
+using~\eqref{eq:r-rec}.
+\end{proof}
+
+For each $k \ge 0$, introduce the type-$B$ falling-factorial polynomial
+\[
+  Q_k(X) := \prod_{j=0}^{k-1} (X - 2j - 1) \in \Q[X],
+\]
+with $Q_0(X) = 1$.
+
+\begin{lemma}[Evaluation on $Q_k$ and Monomial Expansion]\label{lem:Qk}
+For all integers $k, n \ge 0$:
+\begin{enumerate}
+  \item $L(Q_k) = \dfrac{(-1)^k (2k - 1)!!}{k + 1}$.
+  \item $X^n = \sum_{k=0}^n T(n, k)\, Q_k(X)$ in $\Q[X]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), set $F(X) := (X + 1) Q_k(X)$. Notice that $F(-1) = 0$, $F(0) = Q_k(0) = (-1)^k (2k - 1)!!$, and
+\[
+  F(X - 2) = (X - 1) \prod_{j=0}^{k-1} (X - 2j - 3) = \prod_{j=0}^{k} (X - 2j - 1) = (X - 2k - 1) Q_k(X).
+\]
+Hence $F(X) - F(X - 2) = \bigl((X + 1) - (X - 2k - 1)\bigr) Q_k(X) = 2(k + 1) Q_k(X)$. Applying Lemma~\ref{lem:L-trans} to $F(X)$ and to $F(X - 1)$ and subtracting gives
+\[
+  2(k + 1)\, L(Q_k) = L\bigl(F(X)\bigr) - L\bigl(F(X - 2)\bigr) = 2F(0) - 2F(-1) = 2(-1)^k (2k - 1)!!,
+\]
+and dividing by $2(k + 1)$ establishes~(1).
+
+For~(2), we induct on $n$. The base case $n = 0$ is $1 = T(0, 0) Q_0(X)$. For the step $n \to n + 1$, observe that
+\[
+  X Q_k(X) = (X - 2k - 1) Q_k(X) + (2k + 1) Q_k(X) = Q_{k+1}(X) + (2k + 1) Q_k(X).
+\]
+Multiplying the induction hypothesis by $X$ and reindexing yields
+\[
+  X^{n+1} = \sum_{k=0}^{n+1} \bigl(T(n, k - 1) + (2k + 1) T(n, k)\bigr) Q_k(X) = \sum_{k=0}^{n+1} T(n + 1, k)\, Q_k(X),
+\]
+by~\eqref{eq:typeB-rec}.
+\end{proof}
+
+\begin{theorem}[Resolution of Werner Schulte's Conjecture on OEIS A198631]\label{thm:schulte}
+For every integer $n \ge 0$,
+\[
+  r(n) = \sum_{k=0}^n T(n, k)\,\frac{(-1)^k (2k - 1)!!}{k + 1}.
+\]
+\end{theorem}
+
+\begin{proof}
+Apply the linear functional $L$ to Lemma~\ref{lem:Qk}(2) and substitute Lemma~\ref{lem:Qk}(1).
+\end{proof}
+
+\section{Paul D.\ Hanna's Gaussian Generating Function (OEIS A323689)}
+
+\subsection{Exact Delannoy expansion}
+
+For each $m \ge 0$, let $F_m(t) \in \Z[i][[t]]$ be the formal power series
+\[
+  F_m(t) := \frac{(t + i)^m}{(1 + i t)^{m+1}},
+\]
+which is well-defined over the Gaussian integers $\Z[i]$ because $1 + i t$ has constant term $1$. Following OEIS A323689~\cite{OEIS-A323689}, set $a(0) = 1$ and, for every integer $N \ge 1$, define
+\[
+  a(N) := [x^N] \sum_{m=1}^{N} F_m(x^m) \in \Z[i].
+\]
+(Every summand with $m > N$ contributes only to powers $x^{mr}$ with $r = 0$ or $mr > N$, so the sum stabilizes for $N \ge 1$.)
+
+Recall the Delannoy numbers $D(m, r)$ ($m, r \ge 0$), defined by $D(m, 0) = D(0, r) = 1$ and
+\begin{equation}\label{eq:delannoy}
+  D(m + 1, r + 1) = D(m, r + 1) + D(m, r) + D(m + 1, r) \qquad (m, r \ge 0).
+\end{equation}
+
+\begin{lemma}[Properties of $D(m, r)$ and Coefficient Formula]\label{lem:delannoy}
+For all $m, r \ge 0$:
+\begin{enumerate}
+  \item $D(m, r) = D(r, m)$, $D(m, r) \ge 1$, $D(m, r) \equiv 1 \pmod{2}$, and $D(1, r) = 2r + 1$.
+  \item The coefficient of $t^r$ in $F_m(t)$ is
+    \begin{equation}\label{eq:Fm-coeff}
+      [t^r]\, F_m(t) = i^{m - r} D(m, r).
+    \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) is immediate by induction on $m + r$ from~\eqref{eq:delannoy}: symmetry holds on the boundary and is preserved by the recurrence; positivity follows from $1 + 1 + 1 > 0$; parity satisfies $1 + 1 + 1 \equiv 1 \pmod{2}$; and $D(1, r+1) = 1 + 1 + D(1, r)$ gives $D(1, r) = 2r + 1$.
+
+For~(2), observe that $F_0(t) = (1 + i t)^{-1}$ and $(1 + i t) F_{m+1}(t) = (i + t) F_m(t)$ uniquely determine all coefficients $c(m, r) := [t^r] F_m(t)$ via
+\[
+  c(0, r) = (-i)^r = i^{-r} D(0, r), \qquad c(m + 1, 0) = i\, c(m, 0) = i^{m+1} D(m + 1, 0),
+\]
+and, for $r \ge 0$,
+\[
+  c(m + 1, r + 1) + i\, c(m + 1, r) = i\, c(m, r + 1) + c(m, r).
+\]
+Multiplying~\eqref{eq:delannoy} by $i^{m - r}$ gives
+\[
+  i^{m - r} D(m + 1, r + 1) + i \cdot i^{m + 1 - r} D(m + 1, r) = i \cdot i^{m - (r + 1)} D(m, r + 1) + i^{m - r} D(m, r),
+\]
+since $i \cdot i^{m + 1 - r} = -i^{m - r}$ and $i \cdot i^{m - r - 1} = i^{m - r}$. Thus $c(m, r) = i^{m - r} D(m, r)$ satisfies the exact defining recurrence and boundary conditions, proving~\eqref{eq:Fm-coeff}.
+\end{proof}
+
+\subsection{Complete resolution of Hanna's conjecture and arithmetic properties}
+
+\begin{theorem}[Resolution of OEIS A323689]\label{thm:hanna}
+For every integer $N \ge 1$,
+\begin{equation}\label{eq:aN-pairs}
+  a(N) = \sum_{\substack{m, r \ge 1 \\ mr = N}} i^{m - r} D(m, r).
+\end{equation}
+Consequently, for all integers $N, n \ge 0$:
+\begin{enumerate}
+  \item \emph{(Reality and Integrality)} $\operatorname{Im}(a(N)) = 0$, so $a(N) \in \Z$.
+  \item \emph{(Hanna's Parity Conjecture)} $a(N)$ is odd if and only if $N = k^2$ for some $k \in \N$.
+  \item \emph{(Vanishing on $4n + 2$)} $a(4n + 2) = 0$.
+  \item \emph{(Strict Sign Alternation on Odd Indices)} Writing $M(N) := \sum_{mr = N} D(m, r) > 0$, for every odd $N \ge 1$ we have $a(N) = (-1)^{(N-1)/2} M(N)$; in particular, $a(4n + 1) > 0$ and $a(4n + 3) < 0$.
+  \item \emph{(Odd Primes)} For every odd prime $p$, $a(p) = (-1)^{(p-1)/2}\, 2(2p + 1)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Substituting $t = x^m$ into Lemma~\ref{lem:delannoy}(2) immediately gives~\eqref{eq:aN-pairs}.
+
+For~(1) and~(2), the case $N = 0$ holds by the convention $a(0) = 1$ (and $0 = 0^2$). For $N \ge 1$, group the summands in~\eqref{eq:aN-pairs} into off-diagonal unordered pairs $\{ (m, r), (r, m) \}$ with $m < r$, plus at most one diagonal term $(k, k)$ when $N = k^2$. By symmetry $D(r, m) = D(m, r)$,
+\[
+  i^{r - m} D(r, m) = \overline{i^{m - r} D(m, r)},
+\]
+so every off-diagonal pair sums to $2 \operatorname{Re}(i^{m-r}) D(m, r) \in 2\Z$ (real and even!). When $N = k^2$, the diagonal term is $i^0 D(k, k) = D(k, k)$, which is a real \emph{odd} integer by Lemma~\ref{lem:delannoy}(1). Hence $a(N) \in \Z$ for all $N$, and $a(N) \equiv \mathbf{1}_{\exists k,\, N = k^2} \pmod{2}$, proving~(1) and~(2).
+
+For~(3), if $N = 4n + 2$ and $mr = N$, then one of $m, r$ is even and the other is odd, so $m - r$ is odd and $\operatorname{Re}(i^{m-r}) = 0$. Since $a(N)$ is real, $a(4n + 2) = 0$.
+
+For~(4), if $N$ is odd and $mr = N$, both $m$ and $r$ are odd. When $N \equiv 1 \pmod{4}$, we have $m \equiv r \pmod{4}$, so $m - r \equiv 0 \pmod{4}$ and $i^{m - r} = +1$. When $N \equiv 3 \pmod{4}$, $m$ and $r$ have opposite residues modulo~$4$, so $m - r \equiv 2 \pmod{4}$ and $i^{m - r} = -1$. In either case $a(N) = (-1)^{(N-1)/2} M(N)$. Since $(1, N)$ contributes $D(1, N) \ge 1$ and all terms are positive, $M(N) > 0$, yielding $a(4n + 1) > 0$ and $a(4n + 3) < 0$.
+
+For~(5), an odd prime $p$ has exactly two positive factorizations $(1, p)$ and $(p, 1)$, so $M(p) = D(1, p) + D(p, 1) = 2(2p + 1)$ by Lemma~\ref{lem:delannoy}(1), and~(4) gives $a(p) = (-1)^{(p-1)/2}\, 2(2p + 1)$.
+\end{proof}
+
+\section{Formal Verification in Lean 4.36.0}
+
+Both theorems and all supporting lemmas are independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}. Every audited theorem depends only on a subset of \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Verified Lean~4.36.0 theorem map for OEIS A198631 and A323689.}
+\label{tab:lean-r7-gf}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Lean File & Main Verified Identifiers \\
+\midrule
+Recurrence \& e.g.f.\ (\S2) & \texttt{EulerTypeBA198631.lean} & \texttt{EulerTypeB.r\_recurrence}, \texttt{r\_unique}, \texttt{r\_egf} \\
+Lem.~\ref{lem:Qk}, Thm.~\ref{thm:schulte} & \texttt{EulerTypeBA198631.lean} & \texttt{basis\_value}, \texttt{moment\_expansion}, \texttt{schulte}, \texttt{schulte\_iff} \\
+Lemma~\ref{lem:delannoy} & \texttt{GaussianGfA323689.lean} & \texttt{GaussianGf.D\_symm}, \texttt{D\_pos\_odd}, \texttt{D\_one}, \texttt{gf\_coeff} \\
+Thm.~\ref{thm:hanna}(1)--(2) & \texttt{GaussianGfA323689.lean} & \texttt{coeff\_pairs}, \texttt{real\_integer}, \texttt{odd\_iff\_square} \\
+Thm.~\ref{thm:hanna}(3)--(5) & \texttt{GaussianGfA323689.lean} & \texttt{zero\_4n2}, \texttt{positive\_4n1}, \texttt{negative\_4n3}, \texttt{odd\_prime} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{OEIS-A198631}
+OEIS Foundation Inc., \emph{Entry A198631 (Numerators of the rational sequence with e.g.f.\ $1/(1+e^{-x})$)}, \url{https://oeis.org/A198631}.
+\bibitem{OEIS-A039755}
+OEIS Foundation Inc., \emph{Entry A039755 (Triangle of $B$-analogs of Stirling numbers of the second kind)}, \url{https://oeis.org/A039755}.
+\bibitem{OEIS-A323689}
+OEIS Foundation Inc., \emph{Entry A323689 (G.f.\ $\sum_{n \ge 0} (x^n + i)^n/(1 + i x^n)^{n+1}$)}, \url{https://oeis.org/A323689}.
+\end{thebibliography}
+
+\end{document}

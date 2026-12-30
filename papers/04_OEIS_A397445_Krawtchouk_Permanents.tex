@@ -34,7 +34,7 @@ of Krawtchouk Matrices (OEIS A397445)}
 \author{WG6120NH5}
 \author{WG6110CHS4}
 
-\date{December 27, 2026}
+\date{December 30, 2026}
 
 \subjclass[2020]{Primary 15A15, 05A10; Secondary 11B65, 03B35}
 \keywords{Krawtchouk matrices, permanents, $2$-adic valuation, OEIS A397445, Lean 4 formal verification}
@@ -48,7 +48,7 @@ For $N \ge 0$, the $(N+1) \times (N+1)$ Krawtchouk matrix $K_N$ has $(i,j)$-entr
 \]
 and OEIS A397445 (introduced in June~2026) studies $a(n) := \perm(K_{n-1})$, conjecturing that $a(n) = 0$ if and only if $n \equiv 2$ or $3 \pmod{4}$.
 
-We establish five main results, all formally verified in Lean~4.36.0 (\texttt{Std} only, zero Mathlib). First, we give a complete proof of the vanishing direction: $a(n) = 0$ for every $n \equiv 2, 3 \pmod{4}$. Second, we prove the first infinite nonvanishing family: for every $k \ge 2$, the exact $2$-adic valuation is $v_2(a(2^k)) = 2^k - 1$, so $a(2^k) = 0 \iff k = 1$. The proof introduces a square-free polynomial-ring column operator $I + D_j$ and its signed-factorial inverse to isolate the leading full-row moment modulo $2^{2^k}$; the same machinery proves that the even-row submatrix $K_{2^{h+1}-1}(2i, f(j))$ has permanent valuation $2^h - 1$ for every map $f : \{0,\dots,2^h-1\} \to \{0,\dots,2^{h+1}-1\}$, even with arbitrary repeated columns. Third, we refute an auxiliary row-valuation guess at $n = 68$, showing $v_2\binom{67}{4} = 4$ yet $v_2(K_{67}(4, 4)) = 5$. Fourth, developing a square-free convolution algebra over dyadic-slope blocks, we prove a second infinite nonvanishing family: $v_2(a(3 \cdot 2^h)) = 4 \cdot 2^h - 2$ for every $h \ge 2$, so $a(3 \cdot 2^h) \ne 0$. Fifth, we prove a general dyadic block-joining lemma over disjoint binary supports and apply it to establish the exact valuation $v_2(a(44)) = 89$ (hence $a(44) \ne 0$, the first nonvanishing case beyond $2^k$ and $3 \cdot 2^h$).
+We establish six main results, all formally verified in Lean~4.36.0 (\texttt{Std} only, zero Mathlib). First, we give a complete proof of the vanishing direction: $a(n) = 0$ for every $n \equiv 2, 3 \pmod{4}$. Second, we prove the first infinite nonvanishing family: for every $k \ge 2$, the exact $2$-adic valuation is $v_2(a(2^k)) = 2^k - 1$, so $a(2^k) = 0 \iff k = 1$. The proof introduces a square-free polynomial-ring column operator $I + D_j$ and its signed-factorial inverse to isolate the leading full-row moment modulo $2^{2^k}$; the same machinery proves that the even-row submatrix $K_{2^{h+1}-1}(2i, f(j))$ has permanent valuation $2^h - 1$ for every map $f : \{0,\dots,2^h-1\} \to \{0,\dots,2^{h+1}-1\}$, even with arbitrary repeated columns. Third, we refute an auxiliary row-valuation guess at $n = 68$, showing $v_2\binom{67}{4} = 4$ yet $v_2(K_{67}(4, 4)) = 5$. Fourth, developing a square-free convolution algebra over dyadic-slope blocks, we prove a second infinite nonvanishing family: $v_2(a(3 \cdot 2^h)) = 4 \cdot 2^h - 2$ for every $h \ge 2$. Fifth, we prove a general dyadic block-joining lemma over disjoint binary supports and establish the exact valuation $v_2(a(44)) = 89$. Sixth, we prove a general two-parameter infinite nonvanishing family: for every $a \ge 1$ and $b = 2^h \ge 2a + 2$, $v_2(a((2^a + 1)b)) = (a 2^a + 2)b - 2$, which together with a certified block-moment proof at $n = 20$ ($v_2(a(20)) = 38$) establishes the complete third infinite family $v_2(a(5 \cdot 2^h)) = 10 \cdot 2^h - 2$ for all $h \ge 2$.
 \end{abstract}
 
 \maketitle
@@ -290,15 +290,46 @@ Partition $\{0, \dots, 43\}$ into three consecutive dyadic blocks of sizes $4, 8
 Evaluating at $R = (0, 1, \dots, 43)$ gives $W_{44}(R) = 1 + \sum_{i=0}^{43} i = 1 + 946 = 947 \equiv 1 \pmod{2}$. Hence $v_2(\perm(M_{44})) = 3 + 7 + 31 = 41$, and restoring $2^{48}$ gives $v_2(a(44)) = 48 + 41 = 89$.
 \end{proof}
 
+\section{A Two-Parameter Infinite Nonvanishing Family: $n = (2^a + 1)2^h$}\label{sec:two-param}
+
+The dyadic block-joining framework of Lemma~\ref{lem:dyadic-block} extends to an entire two-parameter family of two-bit binary orders $n = (2^a + 1)2^h$, subsuming $n = 3 \cdot 2^h$ ($a = 1$) and establishing $n = 5 \cdot 2^h$ ($a = 2$) for all $h \ge 2$.
+
+\begin{theorem}[Two-Parameter Infinite Family and $n = 5 \cdot 2^h$]\label{thm:two-param}
+\begin{enumerate}
+  \item For every integer $a \ge 1$ and every $h \ge 2$ such that $b := 2^h \ge 2a + 2$,
+    \[
+      v_2\Bigl(a\bigl((2^a + 1)b\bigr)\Bigr) = (a \cdot 2^a + 2) b - 2.
+    \]
+    In particular, $a((2^a + 1)2^h) \ne 0$.
+  \item For every integer $h \ge 2$,
+    \[
+      v_2\bigl(a(5 \cdot 2^h)\bigr) = 10 \cdot 2^h - 2,
+    \]
+    and hence $a(5 \cdot 2^h) \ne 0$ for all $h \ge 2$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), write $n = (2^a + 1)b$, $N = n - 1$, and $p_i = v_2\binom{N}{i}$. Reducing factorials by $(2u + \epsilon)! = 2^u u! \cdot (\text{odd})$ gives $v_2\binom{2u+1}{2v+\epsilon} = v_2\binom{u}{v}$ and $v_2\binom{2u}{2v} = v_2\binom{u}{v}$, whence $p_i = v_2\binom{2^a}{\lfloor i/b \rfloor} \le a$, $\binom{N}{r}$ is odd for all $r < b$, and the total row-scaling exponent is
+\[
+  \sum_{i=0}^{n-1} p_i = b \sum_{q=0}^{2^a} v_2\binom{2^a}{q} = b\bigl((a - 1)2^a + 1\bigr).
+\]
+Fix $i$ and put $p = p_i$ and $F_r(j) := (-1)^r K_{N-r}(i - r, j)$ (zero for $r > i$), satisfying $F_r(j + 1) - F_r(j) = 2 F_{r+1}(j)$. Because $2p + 1 \le 2a + 1 < b$, the identity $\binom{N}{r}\binom{N-r}{i-r} = \binom{N}{i}\binom{i}{r}$ with odd $\binom{N}{r}$ forces $2^p \mid F_r(0)$ for all $0 \le r \le 2p + 1$. By induction on $p$, using the dyadic-pairing boost $2^{t+1} \mid \sum_{k < 2^t} g(j + k)$ on triples $(f, g, w)$ with $\Delta f = 2g$, $\Delta g = 2w$, and even initial values, dividing by $2^p$ preserves $\mathrm{Varies}(\cdot, \text{len}, 0)$ at both $r = 0$ and $r = 1$. Since $N g(0) = -i f(0)$ with $N$ odd, the normalized row $M(i, \cdot) = F_0/2^p$ satisfies $\mathrm{Nice}_n(M(i, \cdot), i)$.
+
+Partition $\{0, \dots, n - 1\}$ into two consecutive dyadic blocks of sizes $b$ and $c = 2^a b$. By Lemma~\ref{lem:dyadic-block}(1), their column operators equal $2^{b-1} f_1$ and $2^{c-1} f_2$ with $f_1 \equiv W_b$ and $f_2 \equiv W_c \pmod{2}$. Because $\binom{n}{b} \equiv \binom{1 + 2^a}{1} \equiv 1 \pmod{2}$, Lemma~\ref{lem:dyadic-block}(2) gives $f_1 \circledast f_2 \equiv W_n \pmod{2}$. Since $4 \mid n$, $\sum_{i=0}^{n-1} i$ is even, so $W_n(R)$ is odd. Thus $v_2(\perm(M)) = (b - 1) + (c - 1) = n - 2$, and restoring the row factors adds $b((a-1)2^a + 1)$ to yield $(a \cdot 2^a + 2)b - 2$.
+
+For~(2), taking $a = 2$ in~(1) covers all $h \ge 3$ ($2^h \ge 8 \ge 6$). At the remaining order $n = 20$ ($h = 2$), scaling the five 4-row bands by $1, 4, 2, 4, 1$ (product $2^{20}$) and directly kernel-checking the block-difference congruences on blocks of sizes $4$ and $16$ (\texttt{Krawtchouk20R7.lean}) gives $v_2(\perm(M_{20})) = 3 + 15 = 18$, hence $v_2(a(20)) = 20 + 18 = 38 = 10 \cdot 4 - 2$.
+\end{proof}
+
 \section{Formal Verification in Lean 4}
 
-Every theorem and lemma of Sections~2--5 is independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+Every theorem and lemma of Sections~2--6 is independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
 
 \begin{table}[H]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\caption{Verified Lean~4.36.0 theorem map for OEIS A397445 (8 modules).}
+\caption{Verified Lean~4.36.0 theorem map for OEIS A397445 (10 modules).}
 \label{tab:lean-a397445}
 \begin{tabular}{@{}lll@{}}
 \toprule
@@ -312,6 +343,8 @@ Slope \& row moments & \texttt{KrawtchoukSlopeR6}, \texttt{KRowsR6} & \texttt{Mo
 Square-free conv. & \texttt{KConvR6.lean} & \texttt{More.concat}, \texttt{More.replaceThree}, \texttt{More.wCube} \\
 Theorem~\ref{thm:three-pow2} & \texttt{KrawtchoukMoreA397445.lean} & \texttt{More.normalized}, \texttt{triplePowerValuation}, \texttt{triplePowerNonzero} \\
 Lem.~\ref{lem:dyadic-block}, Thm.~\ref{thm:val44} & \texttt{KCheck44R6}, \texttt{Krawtchouk44R6} & \texttt{More.joined}, \texttt{More.genBlock}, \texttt{More.valuation44} \\
+Thm.~\ref{thm:two-param} ($n=20$) & \texttt{Krawtchouk20R7.lean} & \texttt{More.Twenty.recover}, \texttt{More.twentyBlocks} \\
+Thm.~\ref{thm:two-param} (general) & \texttt{KrawtchoukFamily3A397445} & \texttt{More.two\_digit\_valuation}, \texttt{fivePowerValuation} \\
 \bottomrule
 \end{tabular}
 \end{table}

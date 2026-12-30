@@ -1,0 +1,170 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{hmargin=1.05in,vmargin=0.95in}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+
+\title[Structural Lower Bounds for Skyline Visibility (OEIS A401614)]{Upper-Hull Lower Bounds and Conditional Monotonicity\\
+for Self-Referential Skyline Visibility (OEIS A401614)}
+
+\author{WG6180CHM4}
+\author{WG6120NH5}
+
+\date{December 30, 2026}
+
+\subjclass[2020]{Primary 05C35, 52C10; Secondary 03B35}
+\keywords{Skyline visibility graph, upper convex hull, extremal combinatorics, OEIS A401614, Lean 4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+Introduced on the OEIS in November~2026 (OEIS A401614), $a(N)$ is the minimal total height $\sum_{i=1}^N h_i$ of an $N$-building integer skyline $(h_1, \dots, h_N)$ in which each building $i$ sees exactly $h_i$ other buildings (where buildings $i < j$ see each other if every intermediate rooftop $(k, h_k)$ lies on or below the segment joining $(i, h_i)$ and $(j, h_j)$). It was conjectured that $a(n+1) \ge a(n) + 2$ for all $n \ge 1$.
+
+We establish a sharp asymptotic structural lower bound via the upper convex hull of the skyline: for every $N \ge 0$ and every integer $v \ge 1$,
+\begin{gather*}
+  4v N \le v\, a(N) + 2v^2 + 8v + 2N, \\
+  \bigl(\max\{0,\, 4N - 8 - a(N)\}\bigr)^2 \le 16N + 4,
+\end{gather*}
+whence $a(N) \ge 4N - 8 - 2\sqrt{4N + 1}$ for all $N \ge 0$ (matching the empirical leading growth rate $4N$ observed through $N = 35$). We also prove a conditional one-step deletion theorem: whenever a minimizing $(n+1)$-skyline begins with $(1, 2, \dots)$ or $(1, 3, 2, b, \dots)$ ($b \ge 2$), the conjectured inequality $a(n+1) \ge a(n) + 2$ holds. Every theorem is independently kernel-verified in Lean~4.36.0 (\texttt{Std} only, zero Mathlib).
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Definitions}
+
+An $N$-building \emph{skyline} is a tuple $h = (h_1, \dots, h_N) \in \N^N$ representing rooftops at integer coordinates $(i, h_i)$ ($1 \le i \le N$). Two distinct buildings $i < j$ \emph{see each other} (form a visible pair) if every intermediate rooftop $k$ ($i < k < j$) lies on or below the straight line segment joining $(i, h_i)$ and $(j, h_j)$, expressed in exact integer arithmetic by
+\begin{equation}\label{eq:vis}
+  (j - i) h_k \le (j - k) h_i + (k - i) h_j \qquad (\forall\, k,\; i < k < j).
+\end{equation}
+A skyline $h$ is \emph{valid} if for every $i \in \{1, \dots, N\}$, the number of buildings $j \ne i$ visible from $i$ equals $h_i$. Its \emph{budget} is $S(h) = \sum_{i=1}^N h_i$. Because every visible pair $\{i, j\}$ contributes $1$ to both $h_i$ and $h_j$, the handshake identity gives $S(h) = 2E(h)$, where $E(h)$ is the number of undirected visible pairs; in particular, every valid budget is even. Since the flat skyline $(N - 1, \dots, N - 1)$ is valid for every $N \ge 1$ (every pair is collinear and thus visible), the minimum
+\[
+  a(N) := \min\{\, S(h) : h \in \N^N \text{ valid} \,\}
+\]
+exists for all $N \ge 1$ (with $a(0) = 0$), forming OEIS A401614~\cite{OEIS-A401614}, which begins $0, 0, 2, 4, 6, 10, 14, 16, \dots$. Inosov conjectured that $a(n+1) \ge a(n) + 2$ for all $n \ge 1$.
+
+While the unrestricted successive-difference conjecture remains open, we prove two structural results: (1)~an explicit upper-hull lower bound $a(N) \ge 4N - 8 - 2\sqrt{4N + 1}$ showing $a(N) = 4N - O(\sqrt{N})$ from below; and (2)~a local prefix-trimming criterion establishing $a(n+1) \ge a(n) + 2$ whenever an optimal $(n+1)$-skyline starts with $(1, 2, \dots)$ or $(1, 3, 2, b, \dots)$ ($b \ge 2$).
+
+\section{Upper-Hull Visibility Lower Bound}
+
+Consider any valid skyline $h = (h_1, \dots, h_N)$ with $N \ge 2$ and edge count $E = E(h)$. Let $1 = u_0 < u_1 < \dots < u_s = N$ be the vertices of its \emph{upper convex hull}, omitting any collinear interior points so that the segment slopes $(h_{u_r} - h_{u_{r-1}})/(u_r - u_{r-1})$ are strictly decreasing.
+
+Because each strict hull vertex $u_r$ ($0 < r < s$) lies strictly above the chord joining any building to its left with any building to its right, no line of sight crosses $u_r$. Thus every visible pair lies inside a single hull segment $[u_{r-1}, u_r]$, and each hull segment $\{u_{r-1}, u_r\}$ is itself a visible pair.
+
+\begin{lemma}[Local Segment Edge and Endpoint-Degree Bounds]\label{lem:seg}
+Let $i < j$ be a visible pair spanning $d = j - i \ge 1$ gaps, and let $e$ be the number of visible pairs with both endpoints in $[i, j]$.
+\begin{enumerate}
+  \item $e \ge 2d - 1$.
+  \item The sum of the degrees of $i$ and $j$ restricted to $[i, j]$ is at most $e - d + 3$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), we induct on $d \ge 1$. When $d = 1$, $\{i, j\}$ itself gives $e = 1 = 2(1) - 1$. For $d > 1$, pick an interior index $m \in (i, j)$ maximizing the slope $(h_m - h_i)/(m - i)$ (breaking ties arbitrarily). By maximality, every $k \in (i, m)$ lies on or below the line $(i, h_i)\text{--}(m, h_m)$, so $\{i, m\}$ is visible. Moreover, every $k \in (m, j)$ lies on or below the line $(i, h_i)\text{--}(m, h_m)$ extended, whereas $(j, h_j)$ lies on or above that extension (as $\{i, j\}$ is visible); hence every $k \in (m, j)$ lies on or below the segment $(m, h_m)\text{--}(j, h_j)$, so $\{m, j\}$ is also visible. By induction, $[i, m]$ contains at least $2(m - i) - 1$ visible pairs and $[m, j]$ contains at least $2(j - m) - 1$ visible pairs, all disjoint from one another and from the outer chord $\{i, j\}$. Summing gives $e \ge (2(m - i) - 1) + (2(j - m) - 1) + 1 = 2d - 1$.
+
+For~(2), when $d = 1$ the sum of endpoint degrees is $2 \le 1 - 1 + 3 = 3$. When $d \ge 2$, the $d - 2$ adjacent interior pairs $\{k, k+1\}$ ($i < k < j - 1$) are all visible and incident to neither $i$ nor $j$, while among the remaining $e - (d - 2)$ edges only the outer chord $\{i, j\}$ is incident to both $i$ and $j$. Hence the sum of endpoint degrees is at most $(e - (d - 2)) + 1 = e - d + 3$.
+\end{proof}
+
+\begin{theorem}[Linear and Quadratic Budget Lower Bounds]\label{thm:skyline-lower}
+For every integer $N \ge 0$ and every integer $v \ge 1$,
+\begin{equation}\label{eq:sky-lin}
+  4v N \le v\, a(N) + 2v^2 + 8v + 2N,
+\end{equation}
+and consequently
+\begin{equation}\label{eq:sky-quad}
+  \bigl(\max\{0,\, 4N - 8 - a(N)\}\bigr)^2 \le 16N + 4.
+\end{equation}
+In particular, $a(N) \ge 4N - 8 - 2\sqrt{4N + 1}$ for every $N \ge 0$.
+\end{theorem}
+
+\begin{proof}
+For $N \le 1$, both inequalities hold trivially since $4N - 8 \le 0$. Now fix a valid skyline $h$ of length $N \ge 2$ with $E = E(h)$ edges and upper hull $u_0 < \dots < u_s$ ($s \ge 1$). Summing Lemma~\ref{lem:seg}(1) and~(2) over the $s$ hull segments (of total gap length $N - 1$) yields
+\begin{equation}\label{eq:hull-sums}
+  E \ge 2(N - 1) - s, \qquad \sum_{r=0}^s h_{u_r} \le E - (N - 1) + 3s,
+\end{equation}
+because every interior hull vertex $u_r$ is counted once from the left segment and once from the right segment (matching its exact total visibility degree $h_{u_r}$).
+
+Because the hull slopes strictly decrease, the sequence of hull heights $h_{u_0}, \dots, h_{u_s}$ is unimodal: it strictly increases to a maximum (attained at most twice if a horizontal top edge exists) and then strictly decreases. Therefore, each positive integer height occurs at most twice among the $s + 1$ hull vertices. For any integer $q \ge 0$, summing $(q + 3 - h_{u_r})$ over hull vertices and retaining only positive terms gives
+\[
+  (q + 3)(s + 1) - \sum_{r=0}^s h_{u_r} = \sum_{r=0}^s (q + 3 - h_{u_r}) \le 2 \sum_{r=1}^{q+2} (q + 3 - r) = (q + 2)(q + 1).
+\]
+Combining this with the second inequality in~\eqref{eq:hull-sums} yields
+\[
+  q s \le E - (N - 1) + (q + 2)(q + 1) - (q + 3) \le E - (N - 1) + (q + 2)^2.
+\]
+Multiplying the first inequality in~\eqref{eq:hull-sums} by $q$ and chaining gives
+\[
+  q\bigl(2(N - 1) - E\bigr) \le q s \le E - (N - 1) + (q + 2)^2.
+\]
+Setting $v = q + 1 \ge 1$ and $S = 2E$ gives $4v N \le v S + 2v^2 + 8v + 2N$; taking the minimum over valid skylines proves~\eqref{eq:sky-lin}.
+
+Finally, let $B = \max\{0, 4N - 8 - a(N)\}$. Since $a(N)$ is even, $B$ is even. If $B \le 2$, then $B^2 \le 4 \le 16N + 4$. If $B \ge 4$, set $v = \lfloor B/4 \rfloor \ge 1$, so $B \in \{4v, 4v + 2\}$. From~\eqref{eq:sky-lin}, $v B \le 2v^2 + 2N$: if $B = 4v$ then $2v^2 \le 2N \implies B^2 = 16v^2 \le 16N$; if $B = 4v + 2$ then $2v^2 + 2v \le 2N \implies B^2 = 16v^2 + 16v + 4 \le 16N + 4$. This proves~\eqref{eq:sky-quad}.
+\end{proof}
+
+\section{Conditional One-Step Deletion Criterion}
+
+\begin{theorem}[Prefix-Trimming Criterion]\label{thm:trim}
+Let $n \ge 1$, and suppose there exists a valid $(n+1)$-skyline $h$ achieving $S(h) = a(n+1)$ whose prefix has one of the forms:
+\begin{enumerate}
+  \item $h = (1, 2, h_3, \dots, h_{n+1})$, or
+  \item $h = (1, 3, 2, b, h_5, \dots, h_{n+1})$ with $b \ge 2$.
+\end{enumerate}
+Then deleting the first building and lowering the new first building's height by~$1$ produces a valid $n$-skyline of budget $a(n+1) - 2$. Consequently, $a(n+1) \ge a(n) + 2$.
+\end{theorem}
+
+\begin{proof}
+In both cases $h_1 = 1$, so building~$1$ sees only its immediate neighbor building~$2$; deleting building~$1$ removes exactly the edge $\{1, 2\}$ and decreases the visibility degree of building~$2$ by~$1$ while leaving all visibility relations among buildings $\{2, \dots, n+1\}$ unchanged. Next, lowering $h_2$ by~$1$ cannot create any new line of sight from building~$2$ to the right (nor affect any pair $\{i, j\}$ with $2 < i < j$). It remains only to check that the existing right-hand sight lines from building~$2$ survive:
+\begin{itemize}
+  \item In Case~(1), building~$2$ had total degree $2$, hence only one sight line to its right (to its immediate neighbor building~$3$), which automatically remains visible after lowering $h_2$ from $2$ to $1$.
+  \item In Case~(2), building~$2$ had total degree $3$, hence exactly two sight lines to its right: to building~$3$ (height~$2$, adjacent) and to building~$4$ (height $b \ge 2$). After lowering $h_2$ from $3$ to $2$, the visibility condition~\eqref{eq:vis} for $\{2, 4\}$ across building~$3$ becomes $2 \cdot h_3 = 4 \le 2 + b$, which holds since $b \ge 2$.
+\end{itemize}
+Thus every visibility degree matches its height in the trimmed $n$-skyline, whose total height is $S(h) - 1 - 1 = a(n+1) - 2$. By minimality of $a(n)$, $a(n) \le a(n+1) - 2$.
+\end{proof}
+
+\section{Formal Verification in Lean 4.36.0}
+
+All theorems in Sections~2 and~3 are independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) in \texttt{SkylineA401614.lean} with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Verified Lean~4.36.0 theorem map in \texttt{SkylineA401614.lean}.}
+\label{tab:lean-a401614}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Result & Main Verified Identifiers (\texttt{Skyline.*}) \\
+\midrule
+Visibility \& parity & \texttt{visible\_line}, \texttt{handshake}, \texttt{flat}, \texttt{a\_minimum}, \texttt{a\_zero}, \texttt{a\_even} \\
+Lemma~\ref{lem:seg} & \texttt{chord\_edges}, \texttt{endpoint\_degrees} \\
+Theorem~\ref{thm:skyline-lower} & \texttt{budget\_bound}, \texttt{budget\_quadratic}, \texttt{a\_linear}, \texttt{a\_lower} \\
+Theorem~\ref{thm:trim} & \texttt{trim\_valid}, \texttt{trim\_budget}, \texttt{step\_of\_prefix} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{OEIS-A401614}
+OEIS Foundation Inc., \emph{Entry A401614 (Minimal total height of an $n$-building visibility skyline)}, \url{https://oeis.org/A401614}, Nov.\ 2026.
+\end{thebibliography}
+
+\end{document}
