@@ -1,0 +1,160 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{hmargin=1.05in,vmargin=0.96in}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\adj}{\operatorname{adj}}
+
+\title[Formally Verified Control and Electrical Network Theory]{Constructive Lyapunov Synthesis for Switched Linear Systems\\
+and Formally Verified Resistive and Cyclic Power-Grid Theorems}
+
+\author{WG6110CHS4}
+\author{WG6180CHM4}
+\author{WG6120NH5}
+
+\date{December 31, 2026}
+
+\subjclass[2020]{Primary 93D30, 94C05; Secondary 93C30, 05C50, 03B35}
+\keywords{Switched linear systems, common quadratic Lyapunov function, Shorten--Narendra theorem, Tellegen's theorem, Thomson's principle, Rayleigh monotonicity, cyclic power grids, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+We present self-contained, purely rational algebraic proofs and independent Lean~4.36.0 (\texttt{Std} only, zero Mathlib) formalizations for two foundational theoretical pillars of automatic control and electrical engineering.
+
+First, in switched linear control theory, we give a constructive rational proof of the Shorten--Narendra necessary and sufficient pencil criterion for the existence of a Common Quadratic Lyapunov Function (CQLF) for two $2 \times 2$ Hurwitz matrices $A, B \in \Q^{2 \times 2}$: a CQLF exists if and only if $A + rB$ and $A + rB^{-1}$ are Hurwitz for all $r \in \Q_{>0}$. Our proof yields a verified, executable rational CQLF synthesis algorithm and includes an explicit counterexample family proving that Hurwitz stability of the convex hull $\mathrm{conv}(A, B)$ does not imply CQLF existence.
+
+Second, in electrical circuit and power-grid theory, we formalize Tellegen's orthogonality theorem, Thomson's minimum power dissipation principle, existence and uniqueness of DC resistive network currents for arbitrary KCL-feasible injections (including disconnected graphs), and Rayleigh's effective-resistance monotonicity principle. For $N$-bus lossless cyclic power grids (Kuramoto rings), we prove the sharp winding-number bound $|4q| < N$ under quarter-turn branch stability, establishing the exact count $2\lfloor(N-1)/4\rfloor + 1$ of attainable stable winding-number labels.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Formal verification in proof assistants such as Lean~4 has traditionally focused on pure mathematics and software correctness, while core theoretical theorems in automatic control and electrical engineering are rarely machine-checked from first principles. In this paper we formalize two central theoretical frameworks over exact rational arithmetic ($\Q$) with zero external dependencies (\texttt{Std} only in Lean~4.36.0):
+\begin{enumerate}
+  \item \textbf{Switched Linear Control (Section~2)}: the exact algebraic Shorten--Narendra CQLF criterion for $2 \times 2$ Hurwitz pairs~\cite{ShortenNarendra2002}, together with a constructive rational $P \succ 0$ synthesis procedure and a convex-hull obstruction counterexample.
+  \item \textbf{Electrical Circuits and Cyclic Power Grids (Section~3)}: Tellegen's orthogonality, Thomson's minimum dissipation principle, DC current existence and uniqueness, Rayleigh's monotonicity principle, and the sharp winding-number count for $N$-bus cyclic power grids.
+\end{enumerate}
+
+\section{Constructive CQLF Synthesis for $2 \times 2$ Switched Linear Systems}
+
+For $A \in \Q^{2 \times 2}$, write $d_A = \det(A)$, $t_A = \tr(A)$, and $L_A(P) := -(A^\top P + PA)$. A matrix $A$ is \emph{Hurwitz} if $t_A < 0$ and $d_A > 0$. A symmetric matrix $P = \bigl(\begin{smallmatrix} p & b \\ b & s \end{smallmatrix}\bigr)$ is \emph{positive definite} ($P \succ 0$) if $p > 0$ and $\det(P) > 0$, which is equivalent to $v^\top P v > 0$ for all $v \ne 0$ via the identity $p\, v^\top P v = (px + by)^2 + \det(P) y^2$. We say $(A, B)$ admits a \emph{Common Quadratic Lyapunov Function} ($\mathrm{CQLF}(A, B)$) if there exists symmetric $P \succ 0$ with $L_A(P) \succ 0$ and $L_B(P) \succ 0$.
+
+\begin{theorem}[Shorten--Narendra Rational Pencil Criterion and Constructive Synthesis]\label{thm:cqlf}
+Let $A, B \in \Q^{2 \times 2}$ be Hurwitz. The following are equivalent:
+\begin{enumerate}
+  \item $\mathrm{CQLF}(A, B)$ holds;
+  \item for every $r \in \Q_{>0}$, both $A + rB$ and $A + rB^{-1}$ are Hurwitz;
+  \item for every $r \in \Q_{>0}$, $\det(A + rB) > 0$ and $\det(A + rB^{-1}) > 0$;
+  \item for each $D \in \{B, B^{-1}\}$, either $\tr(AD) > 0$ or $\tr(AD)^2 < 4 d_A d_D$.
+\end{enumerate}
+Moreover, there is an executable rational algorithm \texttt{solve} returning a verified certificate $P \succ 0$ whenever~(4) holds, and returning \texttt{none} otherwise.
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For necessity, direct expansion of $L = L_A(P)$ gives
+\[
+  \det(L) = 4 d_A \det(P) - \bigl((PA)_{12} - (PA)_{21}\bigr)^2, \qquad -2 t_A \det(P) p L_{11} = \det(P) L_{11}^2 + \det(L) p^2 + (b L_{11} - p L_{12})^2.
+\]
+Hence for $P \succ 0$ and $t_A < 0$, $\det(L) > 0$ is both necessary and sufficient for $L \succ 0$. Since $\adj(B) = d_B B^{-1}$ preserves trace and determinant and negates the skew term, $L_B(P) \succ 0 \implies L_{\adj(B)}(P) \succ 0$. Linearity of $L_A(P)$ in $A$ then yields~(1)$\implies$(2)$\implies$(3). Since $\det(A + rB) = d_A + r\tr(A\adj B) + r^2 d_B$, completing the square $4b(a + cr + br^2) = (2br + c)^2 + 4ab - c^2$ proves~(3)$\iff$(4).
+
+For constructive sufficiency, parameterize symmetric matrices by $M(t, x, y) = \bigl(\begin{smallmatrix} t+x & y \\ y & t-x \end{smallmatrix}\bigr)$ with Minkowski inner product $Z \cdot Z' = tt' - xx' - yy'$ ($\det M(Z) = Z \cdot Z$). Setting $X = \mathrm{axis}(A) := (A_{12} - A_{21}, -A_{12} - A_{21}, A_{11} - A_{22})/(-t_A)$ and $Y = \mathrm{axis}(B)$, we have $t_A^2 (1 + X^2) = 4 d_A > 0$, $t_A t_B (1 - X \cdot Y) = 2\tr(AB)$, and $\det L_A(M(Z)) = t_A^2 m_X(Z)$, where $m_X(Z) := (1 + X^2) Z^2 - (X \cdot Z)^2$. Replacing $Y$ by $-Y$ if needed to achieve $c = X \cdot Y \ge 0$ and ordering $a = 1 + X^2 \ge b = 1 + Y^2 > 0$, condition~(4) guarantees either $(1 - c)^2 < ab$ (in which case $Z = X + Y$ gives $m_X(Z) = m_Y(Z) = ab - (1 - c)^2 > 0$), or $b = a = 1$ and $c = 0$ (where $Z = E + (E \cdot X)X + (E \cdot Y)Y$ with $E = (1, 0, 0)$ works), or $0 \le c \le h := 1 - b < 1$ (where $e = h - c^2 > 0$, $V = hE + (E \cdot Y)Y$, $W = hX + cY$, and $Z = eV + (X \cdot V)W$ gives $m_X(Z) = ae(eV^2 + h(X \cdot V)^2) > 0$ and $m_Y(Z) = b Z^2 > 0$). Choosing the sign of $P = \pm M(Z)$ so $P_{11} > 0$ produces a rational CQLF certificate.
+\end{proof}
+
+\begin{proposition}[Convex-Hull Hurwitzness Does Not Imply CQLF]\label{prop:hull}
+For the Hurwitz matrices
+\[
+  A = \begin{pmatrix} -1 & 3 \\ 0 & -1 \end{pmatrix}, \qquad B = \begin{pmatrix} -1 & 0 \\ -3 & -1 \end{pmatrix},
+\]
+every convex combination $(1 - t)A + tB$ ($t \in [0, 1]$) is Hurwitz (with trace $-2$ and determinant $1 + 9t(1 - t) > 0$), and $A + rB$ is Hurwitz for all $r > 0$. However, $\det(A + B^{-1}) = -5 < 0$, so $(A, B)$ admits no CQLF.
+\end{proposition}
+
+\section{Resistive Network Variational Principles and Cyclic Power Grids}
+
+\subsection{Tellegen, Thomson, DC existence, and Rayleigh monotonicity}
+
+Consider a finite directed graph $(V, E)$ with incidence matrix $D$ ($DI = s$ encodes Kirchhoff's Current Law for net nodal injections $s : V \to \Q$) and strictly positive edge resistances $R_e > 0$. For a nodal potential $U : V \to \Q$, let $I_U := R^{-1} D^\top U$ be the Ohm-law current, $\langle I, J \rangle_R := \sum_{e \in E} R_e I_e J_e$ the resistance-weighted inner product, and $P_R(I) := \langle I, I \rangle_R$ the total power dissipation.
+
+\begin{theorem}[Variational Theory of Finite Resistive Networks]\label{thm:circuits}
+Let $(V, E, R)$ be any finite resistive network with $R_e > 0$ for all $e \in E$.
+\begin{enumerate}
+  \item \emph{(Tellegen Orthogonality)} For every potential $U$ and flow $J$, $\langle I_U, J \rangle_R = U^\top D J$. In particular, $\langle I_U, J \rangle_R = 0$ for every circulation ($DJ = 0$).
+  \item \emph{(Thomson's Principle and DC Uniqueness)} If $I^* = I_U$ satisfies $DI^* = s$, then for every KCL-feasible current $I$ with $DI = s$,
+    \[
+      P_R(I) = P_R(I^*) + P_R(I - I^*) \ge P_R(I^*),
+    \]
+    with equality if and only if $I = I^*$.
+  \item \emph{(DC Existence)} A potential-induced DC current $I_U$ satisfying $DI_U = s$ exists if and only if $s$ is KCL-feasible ($\exists J,\; DJ = s$).
+  \item \emph{(Rayleigh Monotonicity)} For any terminal pair $(u, v)$ admitting a unit-injection KCL-feasible flow $s = \mathbf{e}_u - \mathbf{e}_v$, the effective resistance $R_{\mathrm{eff}}(u, v) := U_u - U_v = P_R(I_U)$ is uniquely defined and nondecreasing in $R$: if $0 < R_e \le R'_e$ for every $e \in E$, then $R_{\mathrm{eff}}(u, v; R) \le R_{\mathrm{eff}}(u, v; R')$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) is finite-sum interchange. Part~(2) applies~(1) to the circulation $I - I^*$, eliminating the cross term in $P_R(I) = P_R(I^* + (I - I^*))$, and $R_e > 0$ forces $P_R(I - I^*) = 0 \iff I = I^*$. For~(3), given feasible $J$ ($DJ = s$), Gram--Schmidt orthogonalization on the finite list of vertex-indicator induced currents $\{I_{\mathbf{e}_v}\}$ over $\Q$ constructs a potential $U$ satisfying $\langle I_{\mathbf{e}_v}, I_U \rangle_R = \langle I_{\mathbf{e}_v}, J \rangle_R$ for every $v \in V$, which by~(1) gives $DI_U = DJ = s$. For~(4), if $I, I'$ are the DC currents for $R \le R'$, Thomson's principle gives $P_R(I) \le P_R(I') \le P_{R'}(I')$.
+\end{proof}
+
+\subsection{Sharp winding-number count on $N$-bus cyclic power grids}
+
+On an $N$-bus lossless cyclic power grid ($N \ge 3$), represent the branch phase-angle differences in normalized turns $\delta_0, \dots, \delta_{N-1} \in \Q$ satisfying loop closure $\sum_{k=0}^{N-1} \delta_k = q \in \Z$ (the \emph{winding number}) and the quarter-turn branch stability condition $|\delta_k| < 1/4$ (corresponding to $|\Delta_k| < \pi/2$ on every line).
+
+\begin{theorem}[Sharp Winding-Number Bound for Cyclic Power Grids]\label{thm:ring}
+For every integer $N \ge 3$, an integer $q \in \Z$ is the winding number of a quarter-turn-stable branch profile on the $N$-bus ring if and only if $|4q| < N$. Consequently, the exact number of attainable stable winding-number labels is $2\lfloor(N - 1)/4\rfloor + 1$.
+\end{theorem}
+
+\begin{proof}
+Summing $-1/4 < \delta_k < 1/4$ over $0 \le k < N$ gives $-N/4 < q < N/4$, i.e., $|4q| < N$. Conversely, if $|4q| < N$, the uniform profile $\delta_k := q/N$ satisfies $\sum_{k=0}^{N-1} \delta_k = q$ and $|\delta_k| = |q|/N < 1/4$. Letting $K = \lfloor(N - 1)/4\rfloor$, the integers satisfying $|4q| < N$ are precisely $\{-K, \dots, K\}$, of cardinality $2K + 1$.
+\end{proof}
+
+\section{Formal Verification in Lean 4.36.0}
+
+All theorems in Sections~2 and~3 (61 public theorems total) are independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Verified Lean~4.36.0 theorem map for Control and Electrical Network Theory.}
+\label{tab:lean-control-ee}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Lean File & Main Verified Identifiers \\
+\midrule
+Theorem~\ref{thm:cqlf} & \texttt{SwitchedCQLFControl.lean} & \texttt{SwitchedCQLF.shorten\_narendra}, \texttt{cqlf\_iff\_products}, \texttt{solve\_sound} \\
+Proposition~\ref{prop:hull} & \texttt{SwitchedCQLFControl.lean} & \texttt{SwitchedCQLF.shear\_hull}, \texttt{convex\_hull\_counterexample} \\
+Theorem~\ref{thm:circuits} & \texttt{PowerGridCircuitTheory.lean} & \texttt{PowerGridCircuitTheory.tellegen}, \texttt{thomson\_iff}, \texttt{dc\_exists\_iff}, \texttt{rayleigh\_monotonicity} \\
+Theorem~\ref{thm:ring} & \texttt{PowerGridCircuitTheory.lean} & \texttt{PowerGridCircuitTheory.Ring.attainable\_iff}, \texttt{Ring.sharp\_count} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{ShortenNarendra2002}
+R.~N.~Shorten and K.~S.~Narendra, \emph{Necessary and sufficient conditions for the existence of a common quadratic Lyapunov function for a finite number of stable second order linear time-invariant systems}, Internat.\ J.\ Adapt.\ Control Signal Process.\ \textbf{16} (2002), 709--728.
+\end{thebibliography}
+
+\end{document}
