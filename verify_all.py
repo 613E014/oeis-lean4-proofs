@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent from-scratch Lean 4.36.0 kernel verification script for all 188 proof modules.
+Independent from-scratch Lean 4.36.0 kernel verification script for all 191 proof modules.
 
 Usage:
     python verify_all.py [--lean /path/to/lean] [--workers 2]
@@ -121,7 +121,7 @@ def main() -> int:
         "EulerTypeBA198631", "GaussianGfA323689", "SkylineA401614",
         "MixedPartitionsA124418", "DirichletLiouvilleA299406", "AltPartitionsA182372",
         "SwitchedCQLFControl", "PowerGridCircuitTheory", "PolyTriangleA265649",
-        "KharitonovRobustControl",
+        "KharitonovRobustControl", "RiccatiControlTheory", "PowerConverterTheory",
     ], workers=w)
     run_stage("Layer2", [
         "ArithDerivA400171", "SRSTriangleConj1A384704", "KrawtchoukNonzeroA397445",
@@ -138,6 +138,7 @@ def main() -> int:
     run_stage("Krawtchouk20R7", ["Krawtchouk20R7"], workers=1)
     run_stage("KrawtchoukFamily3", ["KrawtchoukFamily3A397445"], workers=1)
     run_stage("KrawtchoukFamily4", ["KrawtchoukFamily4A397445"], workers=1)
+    run_stage("KrawtchoukOdd", ["KrawtchoukOddA397445"], workers=1)
     run_stage("DPrefixR6", sorted(p.stem for p in proof_dir.glob("DPrefixR6_*.lean")), workers=w)
     run_stage("DRoughR6_small", sorted(p.stem for p in proof_dir.glob("DRoughR6_*.lean") if p.stem != "DRoughR6_6"), workers=w)
     run_stage("DRoughR6_6", ["DRoughR6_6"], workers=1)

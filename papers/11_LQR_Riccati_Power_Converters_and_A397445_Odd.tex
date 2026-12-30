@@ -1,0 +1,99 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\geometry{hmargin=1.05in,vmargin=0.96in}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+
+\title[Modern Control, Power Converters, and Odd Krawtchouk Orders]{Formally Verified LQR/Riccati Optimal Control, DC--DC Power\\
+Converter Theory, and Odd-Order Krawtchouk Permanents}
+
+\author{WG6110CHS4}
+\author{WG6180CHM4}
+\author{WG6120NH5}
+
+\date{December 31, 2026}
+
+\subjclass[2020]{Primary 93B55, 93C05, 94C05; Secondary 15A15, 03B35}
+\keywords{Discrete algebraic Riccati equation, LQR optimal control, Kalman controllability, Ackermann formula, DC-DC power converters, RHP zero, OEIS A397445, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+We present exact rational algebraic proofs and independent Lean~4.36.0 (\texttt{Std} only, zero Mathlib) formalizations for three topics in modern control theory, power electronics, and Krawtchouk permanents:
+\begin{enumerate}
+  \item \textbf{Modern Linear Control (\texttt{RiccatiControlTheory.lean})}: finite-horizon Bellman completion-of-squares optimality and closed-loop Lyapunov stability for the $2 \times 2$ discrete-time algebraic Riccati equation (DARE), together with the exact equivalence between Kalman controllability ($\det[B, AB] \ne 0$) and arbitrary pole placement via Ackermann's formula over $\Q$.
+  \item \textbf{Power Electronics (\texttt{PowerConverterTheory.lean})}: steady-state CCM volt-second and amp-second balance, exact CCM/DCM critical conduction boundaries $K_{\mathrm{crit}}(D)$ (including the sharp Boost maximum $4/27$ at $D = 1/3$), and the non-minimum-phase right-half-plane (RHP) zero obstruction for Boost and Buck--Boost DC--DC converters.
+  \item \textbf{Odd-Order Krawtchouk Permanents (\texttt{KrawtchoukOddA397445.lean})}: Lean-verified exact $2$-adic valuations $v_2(a(5)) = 5$, $v_2(a(9)) = 16$, and $v_2(a(17)) = 35$, infinite divisibility bounds, and a paper-level derivation of the general odd-order valuation law for $n = 2^k + 1$.
+\end{enumerate}
+\end{abstract}
+
+\maketitle
+
+\section{Discrete-Time LQR/Riccati Control and Kalman Pole Placement}
+
+Let $A \in \Q^{2 \times 2}$, $B \in \Q^{2 \times 1}$, symmetric $Q \succ 0$, and $R > 0$. Suppose symmetric $P \succ 0$ solves the Discrete-Time Algebraic Riccati Equation (DARE)
+\[
+  P = Q + A^\top P A - \frac{1}{R + B^\top P B} (A^\top P B)(B^\top P A),
+\]
+and set $K^* := -(R + B^\top P B)^{-1} B^\top P A$ and $A_{\mathrm{cl}} := A + B K^*$.
+
+\begin{theorem}[LQR Optimality, Closed-Loop Stability, and Ackermann Equivalence]\label{thm:lqr}
+\begin{enumerate}
+  \item \emph{(Bellman Completion of Squares)} For any initial state $x_0 \in \Q^2$ and any finite control sequence $(u_0, \dots, u_{N-1})$ generating $x_{t+1} = A x_t + B u_t$,
+    \[
+      \sum_{t=0}^{N-1} \bigl(x_t^\top Q x_t + R u_t^2\bigr) + x_N^\top P x_N = x_0^\top P x_0 + \sum_{t=0}^{N-1} (R + B^\top P B)\bigl(u_t - K^* x_t\bigr)^2.
+    \]
+    Hence $u_t = K^* x_t$ is the unique global minimizer.
+  \item \emph{(Closed-Loop Lyapunov Stability)} $P - A_{\mathrm{cl}}^\top P A_{\mathrm{cl}} = Q + R (K^*)^\top K^* \succ 0$.
+  \item \emph{(Kalman $\iff$ Arbitrary Pole Placement)} $\det([B,\; A B]) \ne 0$ if and only if for every $(p_1, p_0) \in \Q^2$ there exists $K \in \Q^{1 \times 2}$ such that $\det(\lambda I - (A + B K)) = \lambda^2 + p_1 \lambda + p_0$, given constructively by Ackermann's formula.
+\end{enumerate}
+\end{theorem}
+
+\section{Steady-State and Small-Signal DC--DC Power Converter Theory}
+
+Consider ideal Buck, Boost, and Buck--Boost DC--DC converters operating with duty ratio $D \in (0, 1)$, input voltage $V_g > 0$, load resistance $R > 0$, inductance $L > 0$, switching period $T_s > 0$, and dimensionless conduction parameter $K := 2L / (R T_s)$.
+
+\begin{theorem}[CCM Balance, Critical Conduction Boundary, and RHP-Zero Obstruction]\label{thm:conv}
+\begin{enumerate}
+  \item \emph{(CCM Conversion Ratios)} Volt-second and amp-second balance uniquely determine $V_o / V_g = D$ (Buck), $1/(1 - D)$ (Boost), and $D/(1 - D)$ (Buck--Boost).
+  \item \emph{(CCM/DCM Boundary)} Continuous conduction ($I_L > \Delta i_L / 2$) holds if and only if $K > K_{\mathrm{crit}}(D)$, where $K_{\mathrm{crit}}^{\mathrm{buck}}(D) = 1 - D$, $K_{\mathrm{crit}}^{\mathrm{boost}}(D) = D(1 - D)^2$, and $K_{\mathrm{crit}}^{\mathrm{bb}}(D) = (1 - D)^2$. Moreover, $\max_{D \in (0, 1)} D(1 - D)^2 = \frac{4}{27}$, attained uniquely at $D = \frac{1}{3}$.
+  \item \emph{(Non-Minimum-Phase Obstruction)} The averaged small-signal control-to-output numerator polynomials of Boost and Buck--Boost converters vanish at strictly positive real frequencies $s_z = R(1 - D)^2 / L > 0$ and $s_z = R(1 - D)^2 / (DL) > 0$, respectively.
+\end{enumerate}
+\end{theorem}
+
+\section{Odd-Order Krawtchouk Permanents (OEIS A397445)}
+
+For $n = 2^k + 1$ ($k \ge 2$), \texttt{KrawtchoukOddA397445.lean} formally verifies the exact $2$-adic valuations $v_2(a(5)) = 5$, $v_2(a(9)) = 16$, and $v_2(a(17)) = 35$, together with general infinite divisibility bounds and core ingredients of the odd-order analysis. Our accompanying paper analysis (\texttt{round11/ODD\_ORDER\_ANALYSIS.md}) derives the general formula for $N = 2^k$ and $Q = 2^{\lfloor k/2 \rfloor}$:
+\[
+  v_2\bigl(a(N + 1)\bigr) = \begin{cases} 3N - 3Q - 1 & k \text{ even}, \\ 3N - 4Q & k \text{ odd}, \end{cases}
+\]
+matching $n = 5, 9, 17, 33$ ($5, 16, 35, 80$); full Lean formalization of the general infinite odd family is left for future work.
+
+\section{Formal Verification in Lean 4.36.0}
+
+All 94 public theorems across \texttt{RiccatiControlTheory.lean} (29), \texttt{PowerConverterTheory.lean} (37), and \texttt{KrawtchoukOddA397445.lean} (28) are independently kernel-verified from scratch in Lean~4.36.0 (\texttt{Std} only, zero Mathlib) with exit code~0, zero warnings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}.
+
+\end{document}
