@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent from-scratch Lean 4.36.0 kernel verification script for all 179 proof modules.
+Independent from-scratch Lean 4.36.0 kernel verification script for all 182 proof modules.
 
 Usage:
     python verify_all.py [--lean /path/to/lean] [--workers 2]
@@ -119,6 +119,7 @@ def main() -> int:
         "GoBoundaryA261491", "KimberlingPart1", "RepdigitRevA401895",
         "SuperdivisorA254748", "SternSquareA391251", "SRSTriangleA384704", "KrawtchoukA397445",
         "EulerTypeBA198631", "GaussianGfA323689", "SkylineA401614",
+        "MixedPartitionsA124418", "DirichletLiouvilleA299406", "AltPartitionsA182372",
     ], workers=w)
     run_stage("Layer2", [
         "ArithDerivA400171", "SRSTriangleConj1A384704", "KrawtchoukNonzeroA397445",
