@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent from-scratch Lean 4.36.0 kernel verification script for all 194 proof modules.
+Independent from-scratch Lean 4.36.0 kernel verification script for all 197 proof modules.
 
 Usage:
     python verify_all.py [--lean /path/to/lean] [--workers 2]
@@ -123,6 +123,7 @@ def main() -> int:
         "SwitchedCQLFControl", "PowerGridCircuitTheory", "PolyTriangleA265649",
         "KharitonovRobustControl", "RiccatiControlTheory", "PowerConverterTheory",
         "SmallGainPassivityControl", "ThreePhasePowerTheory",
+        "ObserverSeparationControl", "PowerFlowPTDFTheory", "KrawtchoukOdd3FamilyA397445",
     ], workers=w)
     run_stage("Layer2", [
         "ArithDerivA400171", "SRSTriangleConj1A384704", "KrawtchoukNonzeroA397445",

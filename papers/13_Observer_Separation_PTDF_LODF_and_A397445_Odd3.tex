@@ -1,0 +1,164 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,hyperref}
+\usepackage[margin=1in]{geometry}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\per}{per}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\tr}{tr}
+
+\title[Observer Separation, DC-OPF PTDF/LODF, and OEIS A397445]{Machine-Verified Observer Separation and Stein Equations, Exact DC Power Flow PTDF/LODF Contingency Theory, and the Odd-Order Frontier of OEIS A397445}
+
+\author{WG6180CHM4}
+\author{WG6120CHM4}
+\author{WG6110CHS4}
+
+\date{December 31, 2026}
+
+\begin{document}
+
+\begin{abstract}
+We present three standalone, zero-Mathlib Lean~4.36.0 formalizations spanning linear control theory, electrical power-grid contingency analysis, and algebraic combinatorics, comprising $107$ public theorems independently verified under Lean's standard axioms alone. First, in \texttt{ObserverSeparationControl.lean} ($35$ theorems), we formalize the discrete-time Luenberger observer and MIMO separation principle, proving block-triangular similarity, exact quartic characteristic polynomial factorization $\det(zI_4-A_{\mathrm{cl}})=\det(zI_2-(A-BK))\det(zI_2-(A-LC))$, closed-loop Schur stability under Jury conditions, a direct Lyapunov geometric decay bound, and a constructive rational converse to the $2\times 2$ discrete-time Stein equation $A^\top PA - P = -Q$. Second, in \texttt{PowerFlowPTDFTheory.lean} ($45$ theorems), we formalize DC power flow on arbitrary finite connected multigraphs, proving positive definiteness of the grounded Laplacian, unique flow existence, exact bilateral PTDF slack-bus invariance, the bridge/cycle self-PTDF dichotomy ($0 < h_{kk} \le 1$, with $h_{kk}=1$ iff $k$ is a bridge), and the exact Sherman--Morrison $N-1$ Line Outage Distribution Factor (LODF) formula. Third, in \texttt{KrawtchoukOdd3FamilyA397445.lean} ($27$ theorems), we advance the odd-order frontier of OEIS~\texttt{A397445}, proving exact signed permanents and sharp $2$-adic valuations $\nu_2(a(13))=20$, $\nu_2(a(21))=48$, $\nu_2(a(25))=54$, and $\nu_2(a(29))=55$ via a ternary-packed kernel reduction, together with a uniform divisibility theorem $2^{E(k,p)}\mid a(3\cdot 2^k+1)$ for all $0\le p\le k$.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+This paper documents Round~13 of our Lean~4.36.0 formalization program. All three modules are completely self-contained, importing only Lean's standard library \texttt{Std} with zero Mathlib dependencies, zero \texttt{sorry}, zero custom axioms, and zero compiler warnings.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of Round~13 Lean~4.36.0 modules.}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Lean Module & Public Theorems & Axiom Checks & Warnings \\
+\midrule
+\texttt{ObserverSeparationControl.lean} & $35$ & $35$ & $0$ \\
+\texttt{PowerFlowPTDFTheory.lean} & $45$ & $45$ & $0$ \\
+\texttt{KrawtchoukOdd3FamilyA397445.lean} & $27$ & $27$ & $0$ \\
+\midrule
+Total & $107$ & $107$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Luenberger Observer, Separation Principle, and Stein Equation}
+\label{sec:observer}
+
+In \texttt{ObserverSeparationControl.lean}, we consider $2$-state discrete-time linear plants over $\mathbb{Q}$ with arbitrary finite numbers of inputs and outputs:
+\[
+x_{k+1} = A x_k + B u_k, \qquad y_k = C x_k,
+\]
+coupled with a Luenberger observer $\hat{x}_{k+1} = A\hat{x}_k + Bu_k + L(y_k - C\hat{x}_k)$ and state-feedback law $u_k = -K\hat{x}_k$.
+
+\subsection{The Separation Principle}
+
+Let $U = BK$, $V = LC$, and $e_k = x_k - \hat{x}_k$. The closed-loop dynamics on $(x_k, \hat{x}_k)$ are governed by the $4\times 4$ matrix $A_{\mathrm{cl}} = \begin{pmatrix} A & -U \\ V & A-U-V \end{pmatrix}$.
+
+\begin{theorem}[MIMO Separation Principle and Closed-Loop Schur Stability; \texttt{separation}, \texttt{separation\_polynomial}, \texttt{closed\_schur}]
+With the involutive coordinate change $T = T^{-1} = \begin{pmatrix} I & 0 \\ I & -I \end{pmatrix}$ sending $(x,\hat{x})\mapsto(x,e)$,
+\[
+T^{-1} A_{\mathrm{cl}} T = \begin{pmatrix} A-U & U \\ 0 & A-V \end{pmatrix}.
+\]
+Consequently, the $4\times 4$ characteristic polynomial factors identically over $\mathbb{Q}[z]$ as
+\[
+\det(zI_4 - A_{\mathrm{cl}}) = \det\bigl(zI_2 - (A-U)\bigr)\cdot \det\bigl(zI_2 - (A-V)\bigr).
+\]
+If both $A-U$ and $A-V$ satisfy the strict $2\times 2$ Jury conditions ($-1 < \det M < 1$ and $|\tr M| < 1 + \det M$), then every root $x+iy$ of $\det(zI_4 - A_{\mathrm{cl}})=0$ in any ordered-ring extension satisfies $x^2+y^2 < 1$.
+\end{theorem}
+
+\subsection{Direct Lyapunov Decay and Constructive Converse Stein Theorem}
+
+For symmetric positive definite $2\times 2$ rational matrices $P, Q \succ 0$, write $V_P(x) = x^\top P x$.
+
+\begin{theorem}[Direct Lyapunov Decay and Constructive Converse Stein; \texttt{lyapunov\_decay}, \texttt{trajectory\_decay}, \texttt{converse\_stein}]
+\begin{enumerate}
+\item If $P,Q\succ 0$ satisfy the discrete-time Stein equation $A^\top P A - P = -Q$, then for every trajectory $x_{n+1} = Ax_n$,
+\[
+V_P(x_n) \le \rho^n V_P(x_0), \qquad
+\rho \coloneqq \frac{\tr(P)\tr(Q)}{\tr(P)\tr(Q) + \det Q} \in [0,1).
+\]
+\item Conversely, if $A\in\mathbb{Q}^{2\times 2}$ satisfies the strict Jury conditions ($|\det A|<1$, $|\tr A|<1+\det A$) and $Q\succ 0$, let $t=\tr A$, $d=\det A$, $\Delta=(1+d)^2-t^2>0$, and $H=(1+d)A - dtI$. Then
+\[
+P = \frac{H^\top Q H + \Delta Q}{(1-d^2)\Delta}
+\]
+is symmetric positive definite and is the unique rational matrix (even among nonsymmetric matrices) solving $A^\top P A - P = -Q$.
+\end{enumerate}
+\end{theorem}
+
+\section{DC Power Flow, PTDF Invariance, and Exact $N-1$ LODF Theory}
+\label{sec:ptdf}
+
+In \texttt{PowerFlowPTDFTheory.lean}, we model a power grid as a finite connected undirected multigraph $(V,E)$ (allowing parallel lines) with oriented incidence vectors $d_e = \mathbf{e}_{u(e)} - \mathbf{e}_{v(e)}$ and strictly positive susceptances $b_e > 0$. The weighted graph Laplacian is $L = B^\top \diag(b) B$, so $\theta^\top L \theta = \sum_{e\in E} b_e (d_e^\top \theta)^2$.
+
+\begin{theorem}[Grounded Laplacian SPD and Unique DC Power Flow; \texttt{reduced\_positive}, \texttt{dc\_power\_flow}]
+For any connected network and any slack bus $r\in V$, the reduced nodal susceptance matrix $L_{rr}$ is symmetric positive definite. Consequently, every balanced nodal injection $p$ ($\sum_{v\in V} p_v = 0$) admits a unique grounded angle vector $\theta$ ($\theta_r = 0$, $L\theta = p$) and unique branch flows $f_e = b_e d_e^\top \theta$.
+\end{theorem}
+
+Let $\mathrm{PTDF}_{e,i}^{(r)}$ denote the branch flow on line $e$ resulting from a unit injection at bus $i$ and withdrawal at slack bus $r$, and let $h_{\ell k} = b_\ell d_\ell^\top u$ be the line-to-line transfer factor for a unit transaction $d_k$ across the endpoints of line $k$.
+
+\begin{theorem}[Bilateral Slack-Bus Invariance and Self-PTDF Bridge Dichotomy; \texttt{ptdf\_slack\_invariant}, \texttt{self\_ptdf\_bridge\_iff}, \texttt{self\_ptdf\_cycle\_iff}]
+For any lines $e,k$, buses $i,j$, and slack buses $r,s$,
+\[
+\mathrm{PTDF}_{e,i}^{(s)} - \mathrm{PTDF}_{e,j}^{(s)} = \mathrm{PTDF}_{e,i}^{(r)} - \mathrm{PTDF}_{e,j}^{(r)}.
+\]
+Moreover, for every line $k$ with distinct endpoints, $0 < h_{kk} \le 1$, with $h_{kk} = 1$ if and only if $k$ is a bridge (cut-edge), and $0 < h_{kk} < 1$ if and only if $k$ lies on a cycle (non-bridge).
+\end{theorem}
+
+\begin{theorem}[Exact $N-1$ Contingency LODF Formula; \texttt{lodf\_formula}, \texttt{post\_power\_flow}]
+If a non-bridge line $k$ is tripped ($b_k \mapsto 0$), then $1 - h_{kk} > 0$, the remaining network is connected, and the unique post-contingency grounded angles $\theta'$ and branch flows $f'$ satisfy
+\[
+\theta' = \theta + \frac{f_k}{1-h_{kk}}\,u, \qquad
+f'_k = 0, \qquad
+f'_\ell = f_\ell + \frac{h_{\ell k}}{1-h_{kk}}\,f_k \quad (\ell \neq k).
+\]
+\end{theorem}
+
+\section{Odd-Order Frontier of OEIS A397445}
+\label{sec:a397445-odd3}
+
+In \texttt{KrawtchoukOdd3FamilyA397445.lean}, we investigate odd orders $n = 4m+1$ beyond the $2^k+1$ family resolved in Paper~12, focusing on $n \in \{13, 21, 25, 29\}$ and the triple family $n = 3\cdot 2^k + 1$.
+
+\begin{theorem}[Exact Valuations at $n=13,21,25,29$; \texttt{frontier\_direct}]
+For $a(n) = \per(K_{n-1})$, the exact $2$-adic valuations and signs are:
+\[
+\nu_2(a(13)) = 20 \;(+), \qquad
+\nu_2(a(21)) = 48 \;(+), \qquad
+\nu_2(a(25)) = 54 \;(+), \qquad
+\nu_2(a(29)) = 55 \;(-),
+\]
+and in particular $a(n)\neq 0$ for all $n\in\{13,21,25,29\}$.
+\end{theorem}
+
+The finite-order certifications use a new ternary-packed kernel reduction (\texttt{packed\_reduction}): after pairing mirrored columns $j$ and $N-j$ to reduce $a(4m+1)$ to $\binom{2m}{m}$ products of repeated-column permanents, each block is extracted as $2^m [X^{3^m-1}] \prod_i (s_i + \sum_{q=0}^{m-1} K_N(i,j_q) X^{3^q})$ via exact integer evaluation at a power-of-two base $b > 2C$, eliminating all external certificates.
+
+\begin{theorem}[Uniform Divisibility for $n = 3\cdot 2^k + 1$; \texttt{triple\_divisibility}, \texttt{triple\_even\_bound}, \texttt{triple\_odd\_bound}]
+For every integer $k\ge 0$ and every $0\le p\le k$,
+\[
+2^{E(k,p)} \mid a(3\cdot 2^k + 1), \qquad
+E(k,p) = 10\cdot 2^k - 6\cdot 2^{k-p} - 3\cdot 2^p - 2p.
+\]
+Choosing $p = \lceil k/2\rceil$ yields the optimal uniform lower bound
+\[
+\nu_2\bigl(a(3\cdot 2^k + 1)\bigr) \ge E_\star(k) \coloneqq \begin{cases}
+10\cdot 2^{2a} - 9\cdot 2^a - 2a, & k = 2a, \\
+10\cdot 2^{2a+1} - 12\cdot 2^a - 2a - 2, & k = 2a+1.
+\end{cases}
+\]
+\end{theorem}
+
+At $k=2$ ($n=13$), $E_\star(2) = 20$ is sharp; at $k=3$ ($n=25$), $E_\star(3) = 52$ lies $2$ below the Lean-verified exact valuation $54$; at $k=4$ ($n=49$), $E_\star(4) = 120$ while independent modular evaluations give $\nu_2(a(49))=122$.
+
+\section{Verification}
+
+All three Lean~4.36.0 modules were independently compiled from scratch with \texttt{lean.exe -j1 -s65536} against \texttt{Std} only, achieving exit code~$0$ and $0$ warnings across all $107$ public theorems. Every theorem was verified via \texttt{\#print axioms} to depend solely on \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+
+\end{document}
